@@ -5290,37 +5290,22 @@
       }
     }
 
-    function startFcPronListening() {
+    function resetPronRecBtn() {
+      isFcPronListening = false;
+      if (fcPronRecBtn) {
+        fcPronRecBtn.textContent = '🎤 Bấm để đọc';
+        fcPronRecBtn.classList.remove('listening');
+      }
+      if (fcPronToggleBtn) fcPronToggleBtn.classList.remove('listening');
+    }
+
+    function launchSpeechRecog(targetText) {
       const Ctor = getSpeechRecognitionCtor();
-      if (!Ctor) {
-        fcPronBadge.className = 'fc-pron-badge low';
-        fcPronBadge.textContent = 'Không hỗ trợ';
-        fcPronHeard.textContent = 'Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy mở bằng Chrome.';
-        return;
-      }
-      const entry = currentDictMatches[currentFcIdx];
-      const targetText = entry && entry.item ? (entry.item.zh || '') : '';
-      if (!targetText) return;
-
-      if (isFcPronListening) {
-        stopFcPronListening();
-        return;
-      }
-
-      renderPronTargetNeutral(targetText);
-      fcPronScoreRow.style.display = 'none';
-      fcPronBadge.className = 'fc-pron-badge listening';
-      fcPronBadge.textContent = 'Đang nghe...';
-      fcPronHeard.textContent = '🎙️ Hãy đọc rõ tiếng Trung vào micro...';
-      fcPronRecBtn.textContent = '⏹ Đang nghe (bấm dừng)';
-      fcPronRecBtn.classList.add('listening');
-      if (fcPronToggleBtn) fcPronToggleBtn.classList.add('listening');
-      isFcPronListening = true;
-
       try {
         const recog = new Ctor();
         fcRecognition = recog;
         recog.lang = 'zh-CN';
+        recog.continuous = false;
         recog.interimResults = true;
         recog.maxAlternatives = 5;
         let gotFinal = false;
@@ -5362,6 +5347,8 @@
             if (graded.score >= 85) {
               fcPronBarFill.style.background = '#16a34a';
               fcPronBadge.className = 'fc-pron-badge good';
+              fcPronBadge.style.background = '';
+              fcPronBadge.style.color = '';
               fcPronBadge.textContent = 'Xuất sắc!';
             } else if (graded.score >= 70) {
               fcPronBarFill.style.background = '#2563eb';
@@ -5386,42 +5373,128 @@
         };
 
         recog.onerror = (ev) => {
-          isFcPronListening = false;
-          fcPronRecBtn.textContent = '🎤 Bấm để đọc';
-          fcPronRecBtn.classList.remove('listening');
-          if (fcPronToggleBtn) fcPronToggleBtn.classList.remove('listening');
+          resetPronRecBtn();
           fcPronBadge.className = 'fc-pron-badge low';
           fcPronBadge.style.background = '';
           fcPronBadge.style.color = '';
-          if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+          const code = ev && ev.error ? ev.error : 'unknown';
+          if (code === 'not-allowed' || code === 'service-not-allowed') {
             fcPronBadge.textContent = 'Chưa cấp quyền';
-            fcPronHeard.textContent = 'Hãy mở bằng https:// (GitHub Pages) và cho phép micro.';
-          } else if (ev.error === 'no-speech') {
+            fcPronHeard.textContent = `Trình duyệt chặn micro (${code}). Bấm biểu tượng ổ khóa cạnh thanh địa chỉ → Quyền → bật Micrô, rồi tải lại trang.`;
+          } else if (code === 'audio-capture') {
+            fcPronBadge.textContent = 'Không thấy mic';
+            fcPronHeard.textContent = 'Không tìm thấy micro hoặc micro đang bị ứng dụng khác chiếm dụng.';
+          } else if (code === 'no-speech') {
             fcPronBadge.textContent = 'Chưa nghe thấy';
             fcPronHeard.textContent = 'Chưa nghe thấy giọng nói. Bấm đọc lại và nói gần micro hơn.';
+          } else if (code === 'network') {
+            fcPronBadge.textContent = 'Lỗi mạng';
+            fcPronHeard.textContent = 'Bộ nhận diện giọng nói cần kết nối mạng ổn định (hoặc dịch vụ Google trên máy đang bị chặn).';
+          } else if (code === 'language-not-supported') {
+            fcPronBadge.textContent = 'Thiếu gói zh-CN';
+            fcPronHeard.textContent = 'Thiết bị chưa hỗ trợ nhận diện tiếng Trung (zh-CN).';
           } else {
             fcPronBadge.textContent = 'Lỗi micro';
-            fcPronHeard.textContent = 'Không thể nhận diện giọng nói lúc này. Kiểm tra mạng và thử lại.';
+            fcPronHeard.textContent = `Lỗi nhận diện giọng nói: ${code}. Hãy thử lại.`;
           }
         };
 
         recog.onend = () => {
-          isFcPronListening = false;
-          fcPronRecBtn.textContent = '🎤 Bấm để đọc';
-          fcPronRecBtn.classList.remove('listening');
-          if (fcPronToggleBtn) fcPronToggleBtn.classList.remove('listening');
+          resetPronRecBtn();
           if (!gotFinal && fcPronBadge.textContent === 'Đang nghe...') {
             fcPronBadge.className = 'fc-pron-badge';
+            fcPronBadge.style.background = '';
+            fcPronBadge.style.color = '';
             fcPronBadge.textContent = 'Sẵn sàng';
           }
         };
 
         recog.start();
       } catch (err) {
-        stopFcPronListening();
+        resetPronRecBtn();
         fcPronBadge.className = 'fc-pron-badge low';
+        fcPronBadge.style.background = '';
+        fcPronBadge.style.color = '';
         fcPronBadge.textContent = 'Lỗi';
-        fcPronHeard.textContent = 'Không khởi động được micro. Hãy thử lại.';
+        fcPronHeard.textContent = `Không khởi động được nhận diện giọng nói (${err && err.name ? err.name : 'Error'}). Hãy thử tải lại trang.`;
+      }
+    }
+
+    function startFcPronListening() {
+      if (!window.isSecureContext) {
+        fcPronBadge.className = 'fc-pron-badge low';
+        fcPronBadge.style.background = '';
+        fcPronBadge.style.color = '';
+        fcPronBadge.textContent = 'Cần HTTPS';
+        fcPronHeard.textContent = `Đang mở qua "${location.protocol}". Trình duyệt CHỈ cho phép micro trên https:// (có chữ "s", ví dụ https://tieu2ta7-cmd.github.io/...) hoặc localhost.`;
+        return;
+      }
+
+      const Ctor = getSpeechRecognitionCtor();
+      if (!Ctor) {
+        fcPronBadge.className = 'fc-pron-badge low';
+        fcPronBadge.style.background = '';
+        fcPronBadge.style.color = '';
+        fcPronBadge.textContent = 'Không hỗ trợ';
+        fcPronHeard.textContent = 'Trình duyệt này chưa hỗ trợ nhận diện giọng nói (SpeechRecognition). Hãy mở bằng Chrome hoặc Edge.';
+        return;
+      }
+
+      const entry = currentDictMatches[currentFcIdx];
+      const targetText = entry && entry.item ? (entry.item.zh || '') : '';
+      if (!targetText) return;
+
+      if (isFcPronListening) {
+        stopFcPronListening();
+        return;
+      }
+
+      renderPronTargetNeutral(targetText);
+      fcPronScoreRow.style.display = 'none';
+      fcPronBadge.className = 'fc-pron-badge listening';
+      fcPronBadge.style.background = '';
+      fcPronBadge.style.color = '';
+      fcPronBadge.textContent = 'Đang xin mic...';
+      fcPronHeard.textContent = '🎙️ Hãy bấm "Cho phép" nếu trình duyệt hỏi quyền micro...';
+      fcPronRecBtn.textContent = '⏹ Đang nghe (bấm dừng)';
+      fcPronRecBtn.classList.add('listening');
+      if (fcPronToggleBtn) fcPronToggleBtn.classList.add('listening');
+      isFcPronListening = true;
+
+      // Explicitly trigger native browser microphone permission prompt via getUserMedia first
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+        navigator.mediaDevices.getUserMedia({ audio: true })
+          .then((stream) => {
+            try { stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+            if (!isFcPronListening) return;
+            fcPronBadge.textContent = 'Đang nghe...';
+            fcPronHeard.textContent = '🎙️ Hãy đọc rõ tiếng Trung vào micro...';
+            launchSpeechRecog(targetText);
+          })
+          .catch((err) => {
+            resetPronRecBtn();
+            fcPronBadge.className = 'fc-pron-badge low';
+            fcPronBadge.style.background = '';
+            fcPronBadge.style.color = '';
+            const ename = err && err.name ? err.name : 'Error';
+            if (ename === 'NotAllowedError' || ename === 'PermissionDeniedError') {
+              fcPronBadge.textContent = 'Chưa cấp quyền';
+              fcPronHeard.textContent = 'Quyền micro đang bị chặn. Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ → Quyền → bật Micrô, sau đó tải lại trang.';
+            } else if (ename === 'NotFoundError' || ename === 'DevicesNotFoundError') {
+              fcPronBadge.textContent = 'Không thấy mic';
+              fcPronHeard.textContent = 'Thiết bị không tìm thấy micro hoạt động.';
+            } else if (ename === 'NotReadableError') {
+              fcPronBadge.textContent = 'Mic đang bận';
+              fcPronHeard.textContent = 'Micro đang được ứng dụng khác sử dụng. Hãy đóng bớt app khác rồi thử lại.';
+            } else {
+              fcPronBadge.textContent = 'Lỗi quyền mic';
+              fcPronHeard.textContent = `Không mở được micro (${ename}). Đảm bảo đang mở bằng link https://.`;
+            }
+          });
+      } else {
+        fcPronBadge.textContent = 'Đang nghe...';
+        fcPronHeard.textContent = '🎙️ Hãy đọc rõ tiếng Trung vào micro...';
+        launchSpeechRecog(targetText);
       }
     }
 
