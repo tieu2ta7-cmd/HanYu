@@ -1800,6 +1800,48 @@
       background: #991b1b;
       border-color: #991b1b;
     }
+    .fc-pron-fallback {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 8px;
+      margin-top: 2px;
+    }
+    .fc-pron-fb-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .fc-pron-lang {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .fc-pron-meter-wrap {
+      flex: 1;
+      min-width: 70px;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .fc-pron-meter-fill {
+      height: 100%;
+      width: 0%;
+      background: #16a34a;
+      transition: width 0.08s linear;
+    }
+    .fc-pron-audio {
+      width: 100%;
+      height: 36px;
+      display: none;
+    }
     .fc-pron-note {
       font-size: 11px;
       color: #64748b;
@@ -2617,7 +2659,19 @@
             <button type="button" class="fc-pron-btn" id="fcPronSampleBtn">🔊 Mẫu</button>
             <button type="button" class="fc-pron-btn" id="fcPronCloseBtn">✕</button>
           </div>
-          <div class="fc-pron-note">Chấm theo độ khớp chữ Hán từ nhận diện giọng nói (zh-CN) của trình duyệt; dùng tốt nhất trên Chrome (HTTPS).</div>
+          <div class="fc-pron-fallback">
+            <div class="fc-pron-fb-row">
+              <select class="fc-pron-lang" id="fcPronLang" title="Mã ngôn ngữ nhận diện">
+                <option value="zh-CN">zh-CN</option>
+                <option value="cmn-Hans-CN">cmn-Hans-CN</option>
+                <option value="zh">zh</option>
+              </select>
+              <button type="button" class="fc-pron-btn" id="fcSelfRecBtn">🔴 Ghi âm tự nghe</button>
+              <div class="fc-pron-meter-wrap" title="Mức âm lượng micro"><div class="fc-pron-meter-fill" id="fcPronMeter"></div></div>
+            </div>
+            <audio class="fc-pron-audio" id="fcPronAudio" controls playsinline></audio>
+          </div>
+          <div class="fc-pron-note">Chấm theo độ khớp chữ Hán từ nhận diện giọng nói của trình duyệt (HTTPS). Nếu máy báo aborted, hãy thử đổi mã ngôn ngữ hoặc dùng <b>Ghi âm tự nghe</b> đối chiếu với <b>Mẫu</b>. • Mic v4</div>
         </div>
         <div class="fc-actions">
           <button type="button" class="fc-btn fc-btn-speak" id="fcSpeakBtn">🔊 Nghe</button>
@@ -5266,6 +5320,7 @@
     }
 
     function stopFcPronListening() {
+      if (typeof stopSelfRecording === 'function') stopSelfRecording();
       if (fcRecognition && isFcPronListening) {
         try { fcRecognition.stop(); } catch (e) {}
       }
@@ -5304,7 +5359,8 @@
       try {
         const recog = new Ctor();
         fcRecognition = recog;
-        recog.lang = 'zh-CN';
+        const langSel = document.getElementById('fcPronLang');
+        recog.lang = (langSel && langSel.value) ? langSel.value : 'zh-CN';
         recog.continuous = false;
         recog.interimResults = true;
         recog.maxAlternatives = 5;
@@ -5393,9 +5449,13 @@
           } else if (code === 'language-not-supported') {
             fcPronBadge.textContent = 'Thiếu gói zh-CN';
             fcPronHeard.textContent = 'Thiết bị chưa hỗ trợ nhận diện tiếng Trung (zh-CN).';
+          } else if (code === 'aborted') {
+            fcPronBadge.className = 'fc-pron-badge';
+            fcPronBadge.textContent = 'Đã dừng';
+            fcPronHeard.textContent = 'Phiên nghe bị ngắt giữa chừng (aborted). Bấm nút đỏ để đọc lại.';
           } else {
             fcPronBadge.textContent = 'Lỗi micro';
-            fcPronHeard.textContent = `Lỗi nhận diện giọng nói: ${code}. Hãy thử lại.`;
+            fcPronHeard.textContent = `Lỗi nhận diện giọng nói (${code}). Hãy đóng app khác đang dùng mic rồi thử lại.`;
           }
         };
 
@@ -5426,7 +5486,7 @@
         fcPronBadge.style.background = '';
         fcPronBadge.style.color = '';
         fcPronBadge.textContent = 'Cần HTTPS';
-        fcPronHeard.textContent = `Đang mở qua "${location.protocol}". Trình duyệt CHỈ cho phép micro trên https:// (có chữ "s", ví dụ https://tieu2ta7-cmd.github.io/...) hoặc localhost.`;
+        fcPronHeard.textContent = `Đang mở qua "${location.protocol}". Trình duyệt chỉ cho phép micro trên https:// (có chữ "s", ví dụ https://tieu2ta7-cmd.github.io/...).`;
         return;
       }
 
@@ -5436,7 +5496,7 @@
         fcPronBadge.style.background = '';
         fcPronBadge.style.color = '';
         fcPronBadge.textContent = 'Không hỗ trợ';
-        fcPronHeard.textContent = 'Trình duyệt này chưa hỗ trợ nhận diện giọng nói (SpeechRecognition). Hãy mở bằng Chrome hoặc Edge.';
+        fcPronHeard.textContent = 'Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy mở bằng Chrome hoặc Edge.';
         return;
       }
 
@@ -5449,53 +5509,143 @@
         return;
       }
 
+      // Stop any active TTS/audio so Android releases audio focus for the mic
+      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+      try { if (typeof ttsAudio !== 'undefined' && ttsAudio) { ttsAudio.pause(); } } catch (e) {}
+
+      // Clean up any previous recognition instance
+      if (fcRecognition) {
+        try { fcRecognition.onend = null; fcRecognition.onerror = null; fcRecognition.abort(); } catch (e) {}
+        fcRecognition = null;
+      }
+
       renderPronTargetNeutral(targetText);
       fcPronScoreRow.style.display = 'none';
       fcPronBadge.className = 'fc-pron-badge listening';
       fcPronBadge.style.background = '';
       fcPronBadge.style.color = '';
-      fcPronBadge.textContent = 'Đang xin mic...';
-      fcPronHeard.textContent = '🎙️ Hãy bấm "Cho phép" nếu trình duyệt hỏi quyền micro...';
+      fcPronBadge.textContent = 'Đang nghe...';
+      fcPronHeard.textContent = '🎙️ Hãy đọc rõ tiếng Trung vào micro...';
       fcPronRecBtn.textContent = '⏹ Đang nghe (bấm dừng)';
       fcPronRecBtn.classList.add('listening');
       if (fcPronToggleBtn) fcPronToggleBtn.classList.add('listening');
       isFcPronListening = true;
 
-      // Explicitly trigger native browser microphone permission prompt via getUserMedia first
-      if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
-        navigator.mediaDevices.getUserMedia({ audio: true })
-          .then((stream) => {
-            try { stream.getTracks().forEach(t => t.stop()); } catch (e) {}
-            if (!isFcPronListening) return;
-            fcPronBadge.textContent = 'Đang nghe...';
-            fcPronHeard.textContent = '🎙️ Hãy đọc rõ tiếng Trung vào micro...';
-            launchSpeechRecog(targetText);
-          })
-          .catch((err) => {
-            resetPronRecBtn();
-            fcPronBadge.className = 'fc-pron-badge low';
-            fcPronBadge.style.background = '';
-            fcPronBadge.style.color = '';
-            const ename = err && err.name ? err.name : 'Error';
-            if (ename === 'NotAllowedError' || ename === 'PermissionDeniedError') {
-              fcPronBadge.textContent = 'Chưa cấp quyền';
-              fcPronHeard.textContent = 'Quyền micro đang bị chặn. Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ → Quyền → bật Micrô, sau đó tải lại trang.';
-            } else if (ename === 'NotFoundError' || ename === 'DevicesNotFoundError') {
-              fcPronBadge.textContent = 'Không thấy mic';
-              fcPronHeard.textContent = 'Thiết bị không tìm thấy micro hoạt động.';
-            } else if (ename === 'NotReadableError') {
-              fcPronBadge.textContent = 'Mic đang bận';
-              fcPronHeard.textContent = 'Micro đang được ứng dụng khác sử dụng. Hãy đóng bớt app khác rồi thử lại.';
-            } else {
-              fcPronBadge.textContent = 'Lỗi quyền mic';
-              fcPronHeard.textContent = `Không mở được micro (${ename}). Đảm bảo đang mở bằng link https://.`;
-            }
-          });
-      } else {
-        fcPronBadge.textContent = 'Đang nghe...';
-        fcPronHeard.textContent = '🎙️ Hãy đọc rõ tiếng Trung vào micro...';
-        launchSpeechRecog(targetText);
+      // Start SpeechRecognition directly inside the click gesture (avoids getUserMedia hardware collision on Android Chrome)
+      launchSpeechRecog(targetText);
+    }
+
+    // --- Direct Mic Recording & Live Volume Meter (works even if SpeechRecognition aborts) ---
+    const fcSelfRecBtn = document.getElementById('fcSelfRecBtn');
+    const fcPronMeter = document.getElementById('fcPronMeter');
+    const fcPronAudio = document.getElementById('fcPronAudio');
+    let fcMediaRecorder = null;
+    let fcMediaStream = null;
+    let fcAudioChunks = [];
+    let fcAudioUrl = '';
+    let fcMeterRaf = 0;
+    let fcAudioCtx = null;
+
+    function stopSelfRecording() {
+      if (fcMeterRaf) { cancelAnimationFrame(fcMeterRaf); fcMeterRaf = 0; }
+      if (fcPronMeter) fcPronMeter.style.width = '0%';
+      if (fcMediaRecorder && fcMediaRecorder.state !== 'inactive') {
+        try { fcMediaRecorder.stop(); } catch (e) {}
       }
+      if (fcMediaStream) {
+        try { fcMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        fcMediaStream = null;
+      }
+      if (fcAudioCtx) {
+        try { fcAudioCtx.close(); } catch (e) {}
+        fcAudioCtx = null;
+      }
+      if (fcSelfRecBtn) fcSelfRecBtn.textContent = '🔴 Ghi âm tự nghe';
+    }
+
+    function startSelfRecording() {
+      if (fcMediaRecorder && fcMediaRecorder.state === 'recording') {
+        stopSelfRecording();
+        return;
+      }
+      if (fcRecognition && isFcPronListening) { try { fcRecognition.stop(); } catch (e) {} }
+      isFcPronListening = false;
+      if (fcPronRecBtn) { fcPronRecBtn.textContent = '🎤 Bấm để đọc'; fcPronRecBtn.classList.remove('listening'); }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        fcPronHeard.textContent = 'Trình duyệt không hỗ trợ ghi âm trực tiếp (cần mở qua https://).';
+        return;
+      }
+      if (fcSelfRecBtn) fcSelfRecBtn.textContent = '⏹ Dừng ghi âm';
+      fcPronBadge.className = 'fc-pron-badge listening';
+      fcPronBadge.style.background = '';
+      fcPronBadge.style.color = '';
+      fcPronBadge.textContent = 'Đang ghi âm...';
+      fcPronHeard.textContent = '🎙️ Đang thu âm trực tiếp (bấm "Dừng ghi âm" để nghe lại).';
+
+      navigator.mediaDevices.getUserMedia({ audio: true })
+        .then((stream) => {
+          fcMediaStream = stream;
+          fcAudioChunks = [];
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              fcAudioCtx = new AudioCtx();
+              const src = fcAudioCtx.createMediaStreamSource(stream);
+              const analyser = fcAudioCtx.createAnalyser();
+              analyser.fftSize = 256;
+              src.connect(analyser);
+              const buf = new Uint8Array(analyser.frequencyBinCount);
+              function tick() {
+                if (!fcMediaStream) return;
+                analyser.getByteFrequencyData(buf);
+                let sum = 0;
+                for (let i = 0; i < buf.length; i++) sum += buf[i];
+                const avg = sum / buf.length;
+                if (fcPronMeter) fcPronMeter.style.width = Math.min(100, Math.round(avg * 2.2)) + '%';
+                fcMeterRaf = requestAnimationFrame(tick);
+              }
+              tick();
+            }
+          } catch (e) {}
+
+          if (typeof MediaRecorder !== 'undefined') {
+            fcMediaRecorder = new MediaRecorder(stream);
+            fcMediaRecorder.ondataavailable = (ev) => {
+              if (ev.data && ev.data.size > 0) fcAudioChunks.push(ev.data);
+            };
+            fcMediaRecorder.onstop = () => {
+              if (fcAudioChunks.length) {
+                if (fcAudioUrl) URL.revokeObjectURL(fcAudioUrl);
+                const blob = new Blob(fcAudioChunks, { type: fcAudioChunks[0].type || 'audio/webm' });
+                fcAudioUrl = URL.createObjectURL(blob);
+                if (fcPronAudio) {
+                  fcPronAudio.src = fcAudioUrl;
+                  fcPronAudio.style.display = 'block';
+                }
+                fcPronBadge.className = 'fc-pron-badge good';
+                fcPronBadge.style.background = '';
+                fcPronBadge.style.color = '';
+                fcPronBadge.textContent = 'Micro OK!';
+                fcPronHeard.textContent = 'Ghi âm thành công! Bấm ▶ để nghe lại giọng bạn và so sánh với nút Mẫu.';
+              }
+            };
+            fcMediaRecorder.start();
+          } else {
+            fcPronHeard.textContent = 'Micro hoạt động bình thường (nhìn thanh xanh rung khi nói), nhưng máy chưa hỗ trợ lưu đoạn ghi âm.';
+          }
+        })
+        .catch((err) => {
+          stopSelfRecording();
+          fcPronBadge.className = 'fc-pron-badge low';
+          fcPronBadge.style.background = '';
+          fcPronBadge.style.color = '';
+          fcPronBadge.textContent = 'Lỗi quyền mic';
+          fcPronHeard.textContent = `Không mở được micro trực tiếp (${err && err.name ? err.name : 'Error'}). Hãy kiểm tra quyền Micrô của Chrome.`;
+        });
+    }
+
+    if (fcSelfRecBtn) {
+      fcSelfRecBtn.addEventListener('click', startSelfRecording);
     }
 
     if (fcPronToggleBtn) {
