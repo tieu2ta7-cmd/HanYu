@@ -2,7 +2,7 @@
   "id": "./",
   "name": "汉语",
   "short_name": "汉语",
-  "description": "Ứng dụng học tiếng Trung HSK1 & HSK2: Đánh máy, nghe, từ điển, flashcard, luyện viết & 214 bộ thủ.",
+  "description": "Ứng dụng học tiếng Trung HSK1, HSK2 & HSK3: Đánh máy, nghe, từ điển, flashcard, luyện viết & 214 bộ thủ.",
   "lang": "vi",
   "dir": "ltr",
   "start_url": "./",

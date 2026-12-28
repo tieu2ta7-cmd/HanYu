@@ -3248,6 +3248,63 @@
       width: 100%;
       box-sizing: border-box;
     }
+
+    .xl-ask-card {
+      max-width: 520px;
+      width: 95%;
+      padding: 16px;
+    }
+    .xl-ask-preview {
+      max-height: 150px;
+      overflow: auto;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      margin: 10px 0 12px;
+      background: #f8fafc;
+    }
+    .xl-ask-preview table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    .xl-ask-preview td {
+      border: 1px solid #e2e8f0;
+      padding: 4px 6px;
+      white-space: nowrap;
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .xl-ask-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .xl-ask-choice {
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #0f172a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      touch-action: manipulation;
+    }
+    .xl-ask-choice:hover, .xl-ask-choice:active {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+    .xl-ask-choice b {
+      font-size: 13.5px;
+      color: #1e3a8a;
+    }
+    .xl-ask-choice span {
+      font-size: 12px;
+      color: #475569;
+    }
 </style>
 </head>
 <body>
@@ -3855,6 +3912,35 @@
       </div>
     </div>
 
+
+
+    <!-- MODAL HỎI XÁC NHẬN DỮ LIỆU EXCEL XẾP THEO HÀNG HAY CỘT -->
+    <div class="modal-overlay" id="excelLayoutAskModal" role="dialog" aria-modal="true" aria-label="Chọn kiểu sắp xếp file Excel">
+      <div class="modal-card xl-ask-card">
+        <div class="modal-header">
+          <h2>📊 Dữ liệu Excel đang xếp kiểu nào?</h2>
+          <button type="button" class="modal-close" id="closeXlAskBtn" aria-label="Đóng">×</button>
+        </div>
+        <div style="font-size:12.8px;color:#334155;line-height:1.45;">
+          Mình đã đọc file của bạn (xem nhanh vài ô đầu tiên bên dưới). Hãy chọn đúng kiểu sắp xếp để lấy đúng <b>Pinyin</b> và <b>nghĩa tiếng Việt</b> tương ứng:
+        </div>
+        <div class="xl-ask-preview" id="xlAskPreview"></div>
+        <div class="xl-ask-btns">
+          <button type="button" class="xl-ask-choice" id="xlAskRowBtn">
+            <b>↔ Tiếng Trung xếp theo hàng ngang</b>
+            <span>Ví dụ: <b>B2, C2, D2</b> là chữ Hán → lấy Pinyin &amp; nghĩa tiếng Việt tương ứng ở <b>cùng cột</b> (hàng trên <b>B1</b> hoặc hàng dưới <b>B3</b>).</span>
+          </button>
+          <button type="button" class="xl-ask-choice" id="xlAskColBtn">
+            <b>↕ Tiếng Trung xếp theo cột dọc</b>
+            <span>Ví dụ: <b>B2, B3, B4</b> là chữ Hán → lấy Pinyin &amp; nghĩa tiếng Việt tương ứng ở <b>cùng hàng</b> (cột bên phải hoặc bên trái).</span>
+          </button>
+        </div>
+        <div class="modal-actions" style="justify-content:flex-end;margin-top:10px;">
+          <button type="button" class="btn-cancel-add" id="xlAskCancelBtn">Chọn lại file khác</button>
+        </div>
+      </div>
+    </div>
+
     <!-- MODAL HIỆU CHUẨN DỮ LIỆU EXCEL TRƯỚC KHI THÊM -->
     <div class="modal-overlay" id="excelCalibrateModal" role="dialog" aria-modal="true" aria-label="Hiệu chuẩn dữ liệu Excel">
       <div class="modal-card xl-cal-card">
@@ -3867,7 +3953,10 @@
             <button type="button" class="xl-cal-tool-btn" id="xlCalAddRowBtn">+ Thêm dòng</button>
             <button type="button" class="xl-cal-tool-btn" id="xlCalCheckAllBtn">Chọn tất cả</button>
             <button type="button" class="xl-cal-tool-btn" id="xlCalUncheckAllBtn">Bỏ chọn</button>
+            <button type="button" class="xl-cal-tool-btn" id="xlCalModeRowBtn" title="Đọc lại file theo từng hàng ngang">↔ Tiếng Trung hàng ngang</button>
+            <button type="button" class="xl-cal-tool-btn" id="xlCalModeColBtn" title="Đọc lại file theo từng cột dọc">↕ Tiếng Trung cột dọc</button>
           </div>
+          <div id="xlCalLayoutInfo" style="width:100%;font-size:11.5px;color:#0f766e;font-weight:700;"></div>
           <div id="xlCalSummary" style="font-weight:700;color:#1e3a8a;">0 dòng</div>
         </div>
         <div class="xl-cal-list" id="xlCalList"></div>
@@ -9164,24 +9253,7 @@
           const autoPy = autoGeneratePinyin(dieZh.value);
           if (autoPy) diePy.value = autoPy;
         });
-        let dieViPyTimer = null;
-        let dieViPySeq = 0;
-        dieVi.addEventListener('input', () => {
-          const curVi = dieVi.value.trim();
-          if (dieViPyTimer) clearTimeout(dieViPyTimer);
-          if (!curVi) return;
-          const instantPy = lookupPolyphonicPinyinByVi(dieZh.value.trim(), curVi);
-          if (instantPy) {
-            diePy.value = instantPy;
-            return;
-          }
-          const seq = ++dieViPySeq;
-          dieViPyTimer = setTimeout(async () => {
-            const res = await resolvePinyinFromVietnamese(dieZh.value.trim(), curVi);
-            if (seq !== dieViPySeq || !res || !res.py) return;
-            diePy.value = res.py;
-          }, 550);
-        });
+
         dieCancel.addEventListener('click', () => {
           inlineEditBox.classList.remove('show');
         });
@@ -10483,23 +10555,17 @@
       return (typeof autoGeneratePinyin === 'function' ? autoGeneratePinyin(zh) : '') || zh;
     }
 
-    function handleParsedMatrix(matrix) {
-      if (!Array.isArray(matrix) || !matrix.length) {
-        xlFeedback.className = 'add-feedback err';
-        xlFeedback.textContent = 'File không có dữ liệu hợp lệ.';
-        pendingExcelRows = [];
-        buildExcelPreview();
-        return;
-      }
+    let lastExcelMatrix = null;
+    let lastDetectedLayout = '';
 
-      const parsed = [];
-      let detectedMode = '';
-
-      // 1) Header-based column detection (if row 0 has explicit zh/vi/py headers)
-      const { hasHeader, idx } = detectRowColumns(matrix[0]);
-      if (hasHeader && idx.zh !== -1 && idx.vi !== -1) {
-        detectedMode = 'theo cột tiêu đề';
-        for (let i = 1; i < matrix.length; i++) {
+    function parseMatrixByHeader(matrix) {
+      const scanLimit = Math.min(matrix.length, 6);
+      for (let hRow = 0; hRow < scanLimit; hRow++) {
+        const rowCells = matrix[hRow] || [];
+        const { hasHeader, idx } = detectRowColumns(rowCells);
+        if (!hasHeader || idx.zh === -1 || idx.vi === -1) continue;
+        const out = [];
+        for (let i = hRow + 1; i < matrix.length; i++) {
           const r = matrix[i] || [];
           const zh = String(r[idx.zh] || '').trim();
           const vi = String(r[idx.vi] || '').trim();
@@ -10507,133 +10573,354 @@
           const py = makePy(zh, idx.py !== -1 ? r[idx.py] : '');
           const rawType = idx.type !== -1 ? String(r[idx.type] || '').trim() : '';
           const rawLesson = idx.lesson !== -1 ? String(r[idx.lesson] || '').trim() : '';
-          parsed.push({ zh, py, vi, rawType, rawLesson });
+          out.push({ zh, py, vi, rawType, rawLesson });
+        }
+        if (out.length) {
+          return {
+            rows: out,
+            score: out.length * 1.35 + 2,
+            label: `Tự nhận dạng: Bảng có tiêu đề (hàng ${hRow + 1}) • ${out.length} mục`
+          };
+        }
+      }
+      return { rows: [], score: 0, label: '' };
+    }
+
+    function colIdxToLetter(idx) {
+      let n = idx + 1;
+      let s = '';
+      while (n > 0) {
+        const rem = (n - 1) % 26;
+        s = String.fromCharCode(65 + rem) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    }
+
+    function cellStr(matrix, r, c) {
+      if (r < 0 || c < 0 || r >= matrix.length) return '';
+      const row = matrix[r];
+      if (!row || c >= row.length) return '';
+      return String(row[c] === undefined || row[c] === null ? '' : row[c]).trim();
+    }
+
+    // XẾP THEO HÀNG:
+    // Tìm hàng có tiếng Trung (vd: hàng 2), quét từ ô tiếng Trung đầu tiên (vd: B2) sang phải (C, D...),
+    // tự tìm hàng tiếng Việt ở GẦN NHẤT phía TRÊN (B1) hoặc phía DƯỚI (B3) và hàng Pinyin tùy chọn,
+    // lấy đúng cùng cột với từng ô tiếng Trung!
+    function readExcelByRowBands(matrix) {
+      const out = [];
+      const usedRows = new Set();
+      const bandLabels = [];
+
+      const maxRows = matrix.length;
+      let maxCols = 0;
+      for (let r = 0; r < maxRows; r++) {
+        if ((matrix[r] || []).length > maxCols) maxCols = matrix[r].length;
+      }
+
+      for (let zhR = 0; zhR < maxRows; zhR++) {
+        if (usedRows.has(zhR)) continue;
+        let zhCount = 0;
+        let firstZhCol = -1;
+        for (let c = 0; c < maxCols; c++) {
+          if (hasHanziText(cellStr(matrix, zhR, c))) {
+            zhCount++;
+            if (firstZhCol === -1) firstZhCol = c;
+          }
+        }
+        if (zhCount === 0) continue;
+
+        // Score nearby rows (above & below) for Vietnamese meaning and optional Pinyin aligned at the same columns
+        const candidateOffsets = [1, -1, 2, -2, 3, -3];
+        let bestViR = -1;
+        let bestViScore = 0;
+        let bestPyR = -1;
+        let bestPyScore = 0;
+
+        for (const off of candidateOffsets) {
+          const r = zhR + off;
+          if (r < 0 || r >= maxRows || usedRows.has(r)) continue;
+          let viMatch = 0;
+          let pyMatch = 0;
+          let zhMatch = 0;
+          for (let c = firstZhCol; c < maxCols; c++) {
+            const z = cellStr(matrix, zhR, c);
+            if (!hasHanziText(z)) continue;
+            const v = cellStr(matrix, r, c);
+            if (!v) continue;
+            if (hasHanziText(v)) zhMatch++;
+            else if (isLikelyPinyin(v)) pyMatch++;
+            else if (isVietnameseCell(v)) viMatch++;
+          }
+          // Skip rows that are actually another Chinese row
+          if (zhMatch > viMatch && zhMatch > pyMatch) continue;
+          if (viMatch > bestViScore || (viMatch === bestViScore && viMatch > 0 && bestViR !== -1 && Math.abs(off) < Math.abs(bestViR - zhR))) {
+            bestViScore = viMatch;
+            bestViR = r;
+          }
+          if (pyMatch > bestPyScore) {
+            bestPyScore = pyMatch;
+            bestPyR = r;
+          }
+        }
+
+        if (bestViR === -1) {
+          // Fallback: search ANY remaining row in the sheet for matching Vietnamese at the same columns
+          for (let r = 0; r < maxRows; r++) {
+            if (r === zhR || usedRows.has(r)) continue;
+            let viMatch = 0;
+            for (let c = firstZhCol; c < maxCols; c++) {
+              if (hasHanziText(cellStr(matrix, zhR, c)) && isVietnameseCell(cellStr(matrix, r, c))) viMatch++;
+            }
+            if (viMatch > bestViScore) {
+              bestViScore = viMatch;
+              bestViR = r;
+            }
+          }
+        }
+
+        if (bestViR === -1) continue;
+        if (bestPyR === bestViR) bestPyR = -1;
+
+        usedRows.add(zhR);
+        usedRows.add(bestViR);
+        if (bestPyR !== -1) usedRows.add(bestPyR);
+
+        let addedInBand = 0;
+        for (let c = firstZhCol; c < maxCols; c++) {
+          const zh = cellStr(matrix, zhR, c);
+          if (!hasHanziText(zh)) continue;
+          const vi = cellStr(matrix, bestViR, c);
+          if (!vi || !isVietnameseCell(vi)) continue;
+          const rawPy = bestPyR !== -1 ? cellStr(matrix, bestPyR, c) : '';
+          out.push({ zh, py: makePy(zh, rawPy), vi, rawType: '', rawLesson: '' });
+          addedInBand++;
+        }
+
+        if (addedInBand > 0) {
+          const startCell = colIdxToLetter(firstZhCol) + (zhR + 1);
+          const pyTxt = bestPyR !== -1 ? `, Pinyin hàng ${bestPyR + 1}` : '';
+          bandLabels.push(`Hàng ${zhR + 1} (bắt đầu ${startCell}) ↔ Việt hàng ${bestViR + 1}${pyTxt}`);
         }
       }
 
-      // 2) Smart auto-detect SAME ROW (cùng hàng) — pairs every Chinese cell with its adjacent Vietnamese cell
-      if (!parsed.length) {
-        const startRow = hasHeader ? 1 : 0;
-        const rowPairs = [];
-        for (let i = startRow; i < matrix.length; i++) {
-          const r = (matrix[i] || []).map(c => String(c || '').trim());
-          // First check inline "快递 (kuàidì): Chuyển phát nhanh" inside a single cell
-          let foundInlineInRow = false;
-          for (let c = 0; c < r.length; c++) {
-            const inline = parseInlineZhViCell(r[c]);
-            if (inline) {
-              rowPairs.push(inline);
-              foundInlineInRow = true;
-            }
-          }
-          if (foundInlineInRow) continue;
+      return {
+        rows: out,
+        label: bandLabels.length
+          ? `Xếp theo HÀNG — ${bandLabels.join(' | ')} (${out.length} mục)`
+          : `Xếp theo HÀNG (${out.length} mục)`
+      };
+    }
 
-          // Otherwise scan pairs in the same row (supports multiple word pairs side-by-side)
-          const used = new Set();
-          for (let c = 0; c < r.length; c++) {
-            if (used.has(c) || !hasHanziText(r[c])) continue;
-            const zh = r[c];
-            let pyCell = '';
-            let viIdx = -1;
-            // Look right first for optional pinyin + Vietnamese meaning
-            for (let k = c + 1; k < r.length; k++) {
-              if (used.has(k) || !r[k]) continue;
-              if (hasHanziText(r[k])) break;
-              if (!pyCell && isLikelyPinyin(r[k])) {
-                pyCell = r[k];
-                used.add(k);
-                continue;
-              }
-              if (isVietnameseCell(r[k])) {
-                viIdx = k;
-                break;
-              }
+    // XẾP THEO CỘT:
+    // Tìm cột có tiếng Trung (vd: cột B), tìm cột có tiếng Việt tương ứng (bên phải hoặc bên trái — hoặc bất kỳ cột nào khớp),
+    // cùng cột Pinyin tùy chọn, rồi ghép từng hàng từ trên xuống dưới!
+    function readExcelByColBands(matrix) {
+      const out = [];
+      const usedCols = new Set();
+      const bandLabels = [];
+
+      const maxRows = matrix.length;
+      let maxCols = 0;
+      for (let r = 0; r < maxRows; r++) {
+        if ((matrix[r] || []).length > maxCols) maxCols = matrix[r].length;
+      }
+
+      for (let zhC = 0; zhC < maxCols; zhC++) {
+        if (usedCols.has(zhC)) continue;
+        let zhCount = 0;
+        let firstZhRow = -1;
+        for (let r = 0; r < maxRows; r++) {
+          if (hasHanziText(cellStr(matrix, r, zhC))) {
+            zhCount++;
+            if (firstZhRow === -1) firstZhRow = r;
+          }
+        }
+        if (zhCount === 0) continue;
+
+        let bestViC = -1;
+        let bestViScore = 0;
+        let bestPyC = -1;
+        let bestPyScore = 0;
+
+        const candidateOffsets = [1, -1, 2, -2, 3, -3];
+        for (const off of candidateOffsets) {
+          const c = zhC + off;
+          if (c < 0 || c >= maxCols || usedCols.has(c)) continue;
+          let viMatch = 0;
+          let pyMatch = 0;
+          let zhMatch = 0;
+          for (let r = firstZhRow; r < maxRows; r++) {
+            if (!hasHanziText(cellStr(matrix, r, zhC))) continue;
+            const v = cellStr(matrix, r, c);
+            if (!v) continue;
+            if (hasHanziText(v)) zhMatch++;
+            else if (isLikelyPinyin(v)) pyMatch++;
+            else if (isVietnameseCell(v)) viMatch++;
+          }
+          if (zhMatch > viMatch && zhMatch > pyMatch) continue;
+          if (viMatch > bestViScore || (viMatch === bestViScore && viMatch > 0 && bestViC !== -1 && Math.abs(off) < Math.abs(bestViC - zhC))) {
+            bestViScore = viMatch;
+            bestViC = c;
+          }
+          if (pyMatch > bestPyScore) {
+            bestPyScore = pyMatch;
+            bestPyC = c;
+          }
+        }
+
+        if (bestViC === -1) {
+          // Fallback: search ANY remaining column in the sheet for matching Vietnamese at the same rows
+          for (let c = 0; c < maxCols; c++) {
+            if (c === zhC || usedCols.has(c)) continue;
+            let viMatch = 0;
+            for (let r = firstZhRow; r < maxRows; r++) {
+              if (hasHanziText(cellStr(matrix, r, zhC)) && isVietnameseCell(cellStr(matrix, r, c))) viMatch++;
             }
-            // If not found on right, look immediately to the left
-            if (viIdx === -1) {
-              for (let k = c - 1; k >= 0; k--) {
-                if (used.has(k) || !r[k]) continue;
-                if (hasHanziText(r[k])) break;
-                if (!pyCell && isLikelyPinyin(r[k])) {
-                  pyCell = r[k];
-                  used.add(k);
-                  continue;
-                }
-                if (isVietnameseCell(r[k])) {
-                  viIdx = k;
-                  break;
-                }
-              }
-            }
-            if (viIdx !== -1) {
-              used.add(c);
-              used.add(viIdx);
-              rowPairs.push({ zh, py: makePy(zh, pyCell), vi: r[viIdx], rawType: '', rawLesson: '' });
+            if (viMatch > bestViScore) {
+              bestViScore = viMatch;
+              bestViC = c;
             }
           }
         }
-        if (rowPairs.length) {
-          detectedMode = 'tự nhận dạng cùng hàng';
-          parsed.push(...rowPairs);
+
+        if (bestViC === -1) continue;
+        if (bestPyC === bestViC) bestPyC = -1;
+
+        usedCols.add(zhC);
+        usedCols.add(bestViC);
+        if (bestPyC !== -1) usedCols.add(bestPyC);
+
+        let addedInBand = 0;
+        for (let r = firstZhRow; r < maxRows; r++) {
+          const zh = cellStr(matrix, r, zhC);
+          if (!hasHanziText(zh)) continue;
+          const vi = cellStr(matrix, r, bestViC);
+          if (!vi || !isVietnameseCell(vi)) continue;
+          const rawPy = bestPyC !== -1 ? cellStr(matrix, r, bestPyC) : '';
+          out.push({ zh, py: makePy(zh, rawPy), vi, rawType: '', rawLesson: '' });
+          addedInBand++;
+        }
+
+        if (addedInBand > 0) {
+          const startCell = colIdxToLetter(zhC) + (firstZhRow + 1);
+          const pyTxt = bestPyC !== -1 ? `, Pinyin cột ${colIdxToLetter(bestPyC)}` : '';
+          bandLabels.push(`Cột ${colIdxToLetter(zhC)} (từ ${startCell}) ↔ Việt cột ${colIdxToLetter(bestViC)}${pyTxt}`);
         }
       }
 
-      // 3) Smart auto-detect SAME COLUMN (cùng cột) — pairs Chinese row with Vietnamese row directly below (optional Pinyin row)
-      if (!parsed.length) {
-        const colPairs = [];
-        for (let r = 0; r < matrix.length - 1; r++) {
-          const curRow = (matrix[r] || []).map(c => String(c || '').trim());
-          const zhCount = curRow.filter(hasHanziText).length;
-          if (zhCount === 0) continue;
+      return {
+        rows: out,
+        label: bandLabels.length
+          ? `Xếp theo CỘT — ${bandLabels.join(' | ')} (${out.length} mục)`
+          : `Xếp theo CỘT (${out.length} mục)`
+      };
+    }
 
-          // Look at next 1–2 rows for matching Vietnamese (and optional pinyin) in the same column
-          let pyRow = null;
-          let viRow = null;
-          const r1 = (matrix[r + 1] || []).map(c => String(c || '').trim());
-          const r1Py = r1.filter(isLikelyPinyin).length;
-          const r1Vi = r1.filter(isVietnameseCell).length;
-          if (r1Vi > 0 && r1Vi >= r1Py) {
-            viRow = r1;
-            r += 1;
-          } else if (r1Py > 0 && r + 2 < matrix.length) {
-            const r2 = (matrix[r + 2] || []).map(c => String(c || '').trim());
-            const r2Vi = r2.filter(isVietnameseCell).length;
-            if (r2Vi > 0) {
-              pyRow = r1;
-              viRow = r2;
-              r += 2;
-            }
-          }
-          if (!viRow) continue;
+    function parseMatrixByRow(matrix) { return readExcelByColBands(matrix); }
+    function parseMatrixByCol(matrix) { return readExcelByRowBands(matrix); }
 
-          for (let c = 0; c < curRow.length; c++) {
-            const zh = curRow[c];
-            const vi = viRow[c] || '';
-            if (!hasHanziText(zh) || !isVietnameseCell(vi)) continue;
-            const maybePy = pyRow ? (pyRow[c] || '') : '';
-            colPairs.push({ zh, py: makePy(zh, maybePy), vi, rawType: '', rawLesson: '' });
+        const excelLayoutAskModal = document.getElementById('excelLayoutAskModal');
+    const closeXlAskBtn = document.getElementById('closeXlAskBtn');
+    const xlAskPreview = document.getElementById('xlAskPreview');
+    const xlAskRowBtn = document.getElementById('xlAskRowBtn');
+    const xlAskColBtn = document.getElementById('xlAskColBtn');
+    const xlAskCancelBtn = document.getElementById('xlAskCancelBtn');
+
+    function showExcelLayoutAsk(matrix) {
+      lastExcelMatrix = matrix;
+      if (xlAskPreview) {
+        const maxR = Math.min(matrix.length, 5);
+        let maxC = 0;
+        for (let r = 0; r < maxR; r++) {
+          const len = (matrix[r] || []).length;
+          if (len > maxC) maxC = len;
+        }
+        maxC = Math.min(maxC, 6);
+        let tbl = '<table>';
+        for (let r = 0; r < maxR; r++) {
+          tbl += '<tr>';
+          for (let c = 0; c < maxC; c++) {
+            const val = String((matrix[r] && matrix[r][c] !== undefined) ? matrix[r][c] : '').trim();
+            tbl += `<td>${val.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>`;
           }
+          tbl += '</tr>';
         }
-        if (colPairs.length) {
-          detectedMode = 'tự nhận dạng cùng cột';
-          parsed.push(...colPairs);
-        }
+        tbl += '</table>';
+        xlAskPreview.innerHTML = tbl;
       }
+      excelImportModal.classList.remove('show');
+      if (excelLayoutAskModal) excelLayoutAskModal.classList.add('show');
+    }
 
-      if (!parsed.length) {
+    function hideExcelLayoutAsk(backToImport) {
+      if (excelLayoutAskModal) excelLayoutAskModal.classList.remove('show');
+      if (backToImport) excelImportModal.classList.add('show');
+    }
+
+    if (closeXlAskBtn) closeXlAskBtn.addEventListener('click', () => hideExcelLayoutAsk(false));
+    if (xlAskCancelBtn) xlAskCancelBtn.addEventListener('click', () => hideExcelLayoutAsk(true));
+    if (excelLayoutAskModal) {
+      excelLayoutAskModal.addEventListener('click', (e) => {
+        if (e.target === excelLayoutAskModal) hideExcelLayoutAsk(false);
+      });
+    }
+    if (xlAskRowBtn) {
+      xlAskRowBtn.addEventListener('click', () => {
+        hideExcelLayoutAsk(false);
+        if (lastExcelMatrix) handleParsedMatrix(lastExcelMatrix, 'row');
+      });
+    }
+    if (xlAskColBtn) {
+      xlAskColBtn.addEventListener('click', () => {
+        hideExcelLayoutAsk(false);
+        if (lastExcelMatrix) handleParsedMatrix(lastExcelMatrix, 'col');
+      });
+    }
+
+    function handleParsedMatrix(matrix, forceMode) {
+      if (!Array.isArray(matrix) || !matrix.length) {
         xlFeedback.className = 'add-feedback err';
-        xlFeedback.textContent = 'Không tìm thấy cặp Tiếng Trung – Tiếng Việt hợp lệ cùng hàng hoặc cùng cột trong file.';
+        xlFeedback.textContent = 'File không có dữ liệu hợp lệ.';
         pendingExcelRows = [];
         buildExcelPreview();
         return;
       }
+      lastExcelMatrix = matrix;
 
-      pendingExcelRows = parsed;
-      buildExcelPreview();
-      if (detectedMode && xlFeedback.textContent) {
-        xlFeedback.textContent = `[${detectedMode} • tự cập nhật Pinyin] ` + xlFeedback.textContent;
+      // Luôn hỏi xác nhận người dùng trước khi đọc: xếp theo HÀNG hay theo CỘT
+      if (!forceMode || forceMode === 'auto') {
+        showExcelLayoutAsk(matrix);
+        return;
       }
-      // Tự động mở ngay cửa sổ hiệu chuẩn để kiểm tra/sửa trước khi thêm vào app
+
+      let chosen = null;
+      if (forceMode === 'row') {
+        // Xếp theo HÀNG: chữ Hán nằm trên cùng hàng ngang, lấy Pinyin & nghĩa tiếng Việt ở cùng cột bên dưới
+        chosen = parseMatrixByCol(matrix);
+        chosen.label = `Đã chọn: ↔ Xếp theo HÀNG (Pinyin & nghĩa ở cùng cột bên dưới) • ${chosen.rows.length} mục`;
+      } else if (forceMode === 'col') {
+        // Xếp theo CỘT: chữ Hán nằm dọc theo cùng cột, lấy Pinyin & nghĩa tiếng Việt ở cùng hàng bên cạnh
+        chosen = parseMatrixByRow(matrix);
+        chosen.label = `Đã chọn: ↕ Xếp theo CỘT (Pinyin & nghĩa ở cùng hàng bên cạnh) • ${chosen.rows.length} mục`;
+      }
+
+      if (!chosen || !chosen.rows.length) {
+        xlFeedback.className = 'add-feedback err';
+        xlFeedback.textContent = 'Chưa tìm thấy cặp Tiếng Trung – Tiếng Việt tương ứng với kiểu đã chọn. Bạn có thể bấm lại nút "↔ Theo hàng" hoặc "↕ Theo cột".';
+        pendingExcelRows = [];
+        buildExcelPreview();
+        openExcelCalibrateModal();
+        return;
+      }
+
+      lastDetectedLayout = chosen.label;
+      pendingExcelRows = chosen.rows;
+      buildExcelPreview();
+      if (xlFeedback.textContent) {
+        xlFeedback.textContent = `[${chosen.label} • tự cập nhật Pinyin] ` + xlFeedback.textContent;
+      }
       openExcelCalibrateModal();
     }
 
@@ -10759,72 +11046,6 @@
     }
 
 
-    // === TỰ ĐỔI PINYIN THEO ĐÚNG NGHĨA TIẾNG VIỆT (OFFLINE TỪ ĐA ÂM + ONLINE FALLBACK) ===
-    const POLYPHONIC_VI_RULES = {
-      '好': [{ k: ['thich', 'ham', 'yeu thich', 'me'], py: 'hào' }, { k: ['tot', 'khoe', 'hay', 'dep', 'ngon', 'duoc'], py: 'hǎo' }],
-      '了': [{ k: ['hieu', 'ro', 'xong', 'ket thuc', 'hoan thanh'], py: 'liǎo' }, { k: ['roi', 'da'], py: 'le' }],
-      '得': [{ k: ['phai', 'can'], py: 'děi' }, { k: ['duoc', 'nhan', 'dat', 'kiem'], py: 'dé' }],
-      '行': [{ k: ['ngan hang', 'nghe', 'hang', 'cua hang', 'nganh'], py: 'háng' }, { k: ['duoc', 'di', 'on', 'kha'], py: 'xíng' }],
-      '长': [{ k: ['lon', 'truong', 'moc', 'tang truong', 'giam doc', 'chu tich'], py: 'zhǎng' }, { k: ['dai', 'xa'], py: 'cháng' }],
-      '还': [{ k: ['tra', 'hoan'], py: 'huán' }, { k: ['van', 'con', 'nua'], py: 'hái' }],
-      '重': [{ k: ['lap', 'lam lai', 'trung'], py: 'chóng' }, { k: ['nang', 'quan trong', 'nghiem trong'], py: 'zhòng' }],
-      '少': [{ k: ['tre', 'thieu nien', 'thieu'], py: 'shào' }, { k: ['it', 'hiem', 'thieu hut'], py: 'shǎo' }],
-      '觉': [{ k: ['ngu', 'giac ngu'], py: 'jiào' }, { k: ['cam thay', 'nhan ra', 'giac ngo'], py: 'jué' }],
-      '发': [{ k: ['toc'], py: 'fà' }, { k: ['gui', 'phat', 'xuat', 'mo', 'nay'], py: 'fā' }],
-      '看': [{ k: ['trong', 'giu', 'canh', 'coi'], py: 'kān' }, { k: ['xem', 'nhin', 'doc', 'tham'], py: 'kàn' }],
-      '只': [{ k: ['con', 'chiec', 'cai'], py: 'zhī' }, { k: ['chi', 'duy nhat'], py: 'zhǐ' }],
-      '地': [{ k: ['dat', 'mat dat', 'noi', 'dia'], py: 'dì' }, { k: ['trang tu', 'mot cach'], py: 'de' }],
-      '为': [{ k: ['vi', 'boi vi', 'cho'], py: 'wèi' }, { k: ['lam', 'la', 'thanh'], py: 'wéi' }],
-      '数': [{ k: ['dem'], py: 'shǔ' }, { k: ['so', 'so luong', 'toan'], py: 'shù' }],
-      '乐': [{ k: ['nhac', 'am nhac'], py: 'yuè' }, { k: ['vui', 'vui ve', 'hanh phuc'], py: 'lè' }],
-      '难': [{ k: ['nan', 'tai nan', 'tham hoa'], py: 'nàn' }, { k: ['kho', 'kho khan'], py: 'nán' }],
-      '差': [{ k: ['cong tac', 'phai di', 'sai khien'], py: 'chāi' }, { k: ['kem', 'gan', 'thieu', 'te', 'chenh'], py: 'chà' }],
-      '都': [{ k: ['do', 'thu do', 'thanh pho'], py: 'dū' }, { k: ['deu', 'tat ca'], py: 'dōu' }],
-      '没': [{ k: ['chim', 'ngap'], py: 'mò' }, { k: ['khong', 'chua', 'het'], py: 'méi' }],
-      '干': [{ k: ['lam', 'thuc hien', 'can bo'], py: 'gàn' }, { k: ['kho', 'sach', 'can'], py: 'gān' }],
-      '教': [{ k: ['day', 'giao vien'], py: 'jiāo' }, { k: ['giao duc', 'giao ly', 'ton giao'], py: 'jiào' }],
-      '中': [{ k: ['trung', 'trung dich', 'dat giai'], py: 'zhòng' }, { k: ['giua', 'o giua', 'trong', 'trung quoc'], py: 'zhōng' }],
-      '弹': [{ k: ['dan', 'vien dan', 'bom'], py: 'dàn' }, { k: ['danh', 'gay', 'dan piano'], py: 'tán' }],
-      '藏': [{ k: ['tay tang'], py: 'Zàng' }, { k: ['giau', 'tron', 'cat', 'luu tru'], py: 'cáng' }],
-      '大': [{ k: ['bac si', 'dai phu'], py: 'dài' }, { k: ['to', 'lon', 'nhieu'], py: 'dà' }],
-      '要': [{ k: ['yeu cau', 'ep', 'quan trong'], py: 'yào' }],
-      '说': [{ k: ['thuyet phuc'], py: 'shuì' }, { k: ['noi', 'ke', 'giai thich'], py: 'shuō' }],
-      '分': [{ k: ['phan', 'thanh phan', 'vai tro'], py: 'fèn' }, { k: ['chia', 'phut', 'diem'], py: 'fēn' }],
-      '着': [{ k: ['chay', 'ngu', 'dinh', 'trung'], py: 'zháo' }, { k: ['dang'], py: 'zhe' }],
-      '便': [{ k: ['tien', 'tien loi', 're'], py: 'pián' }, { k: ['liền', 'lien', 'thuan tien', 'nhe'], py: 'biàn' }]
-    };
-
-    function lookupPolyphonicPinyinByVi(zh, vi) {
-      const cleanZh = String(zh || '').trim();
-      const plainVi = stripDiacritics(String(vi || '').trim().toLowerCase());
-      if (!cleanZh || !plainVi) return null;
-      const rules = POLYPHONIC_VI_RULES[cleanZh];
-      if (!rules) return null;
-      for (const r of rules) {
-        if (r.k.some(kw => plainVi.includes(kw))) return r.py;
-      }
-      return null;
-    }
-
-    async function resolvePinyinFromVietnamese(zh, vi) {
-      const offlinePoly = lookupPolyphonicPinyinByVi(zh, vi);
-      if (offlinePoly) return { py: offlinePoly, source: 'offline từ đa âm' };
-      const cleanVi = String(vi || '').trim();
-      if (!cleanVi) return null;
-      if (typeof translateOnline === 'function' && typeof autoGeneratePinyin === 'function') {
-        const primaryVi = cleanVi.split(/[;,\/]/)[0].trim();
-        if (!primaryVi) return null;
-        try {
-          const trZh = await translateOnline(primaryVi, 'vi', 'zh-CN');
-          if (trZh) {
-            const genPy = autoGeneratePinyin(trZh);
-            if (genPy) return { py: genPy, zh: trZh, source: 'online' };
-          }
-        } catch (_) {}
-      }
-      return null;
-    }
-
     // === CỬA SỔ HIỆU CHUẨN DỮ LIỆU EXCEL TRƯỚC KHI THÊM VÀO APP ===
     const excelCalibrateModal = document.getElementById('excelCalibrateModal');
     const closeXlCalBtn = document.getElementById('closeXlCalBtn');
@@ -10914,8 +11135,10 @@
             `<span style="font-size:11.5px;font-weight:700;color:#475569;">#${i + 1}</span>` +
             `<select class="xlc-lesson">${lessonOpts}</select>` +
             `<select class="xlc-type"><option value="words">Từ vựng</option><option value="sentences">Câu</option></select>` +
-            `<span class="xl-cal-badge ${st}">${stTxt}</span>` +
-            `<button type="button" class="xl-cal-del" title="Xóa dòng">✕</button>` +
+            `<span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;">` +
+              `<span class="xl-cal-badge ${st}" style="margin-left:0;">${stTxt}</span>` +
+              `<button type="button" class="xl-cal-del" title="Xóa dòng">Xóa</button>` +
+            `</span>` +
           `</div>` +
           `<div class="xl-cal-grid">` +
             `<label>Tiếng Trung<input type="text" class="xlc-zh" autocomplete="off" /></label>` +
@@ -10962,31 +11185,7 @@
           refreshBadge();
         });
         inPy.addEventListener('input', () => { row.py = inPy.value.trim(); });
-        let viPyTimer = null;
-        let viPySeq = 0;
-        inVi.addEventListener('input', () => {
-          row.vi = inVi.value.trim();
-          refreshBadge();
-          if (viPyTimer) clearTimeout(viPyTimer);
-          const curVi = row.vi;
-          if (!curVi) return;
-          // Instant offline check for polyphonic characters
-          const instantPy = lookupPolyphonicPinyinByVi(row.zh, curVi);
-          if (instantPy) {
-            row.py = instantPy;
-            inPy.value = instantPy;
-            refreshBadge();
-            return;
-          }
-          const seq = ++viPySeq;
-          viPyTimer = setTimeout(async () => {
-            const res = await resolvePinyinFromVietnamese(row.zh, curVi);
-            if (seq !== viPySeq || !res || !res.py) return;
-            row.py = res.py;
-            inPy.value = res.py;
-            refreshBadge();
-          }, 550);
-        });
+        inVi.addEventListener('input', () => { row.vi = inVi.value.trim(); refreshBadge(); });
         btnDel.addEventListener('click', () => {
           calItems.splice(i, 1);
           renderCalList();
@@ -11008,6 +11207,8 @@
         py: r.py || ((typeof autoGeneratePinyin === 'function' ? autoGeneratePinyin(r.zh) : '') || r.zh),
         vi: r.vi
       }));
+      const lInfo = document.getElementById('xlCalLayoutInfo');
+      if (lInfo) lInfo.textContent = lastDetectedLayout ? `${lastDetectedLayout} (bạn có thể đổi cách đọc bằng nút ↔ / ↕ bên trên)` : '';
       excelImportModal.classList.remove('show');
       renderCalList();
       excelCalibrateModal.classList.add('show');
@@ -11039,6 +11240,20 @@
         xlCalList.scrollTop = xlCalList.scrollHeight;
       });
     }
+
+    const xlCalModeRowBtn = document.getElementById('xlCalModeRowBtn');
+    const xlCalModeColBtn = document.getElementById('xlCalModeColBtn');
+    if (xlCalModeRowBtn) {
+      xlCalModeRowBtn.addEventListener('click', () => {
+        if (lastExcelMatrix) handleParsedMatrix(lastExcelMatrix, 'row');
+      });
+    }
+    if (xlCalModeColBtn) {
+      xlCalModeColBtn.addEventListener('click', () => {
+        if (lastExcelMatrix) handleParsedMatrix(lastExcelMatrix, 'col');
+      });
+    }
+
     if (xlCalCheckAllBtn) xlCalCheckAllBtn.addEventListener('click', () => { calItems.forEach(r => r.checked = true); renderCalList(); });
     if (xlCalUncheckAllBtn) xlCalUncheckAllBtn.addEventListener('click', () => { calItems.forEach(r => r.checked = false); renderCalList(); });
 
