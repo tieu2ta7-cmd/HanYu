@@ -1,5 +1,5 @@
-// Service Worker v91: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
-const APP_CACHE = 'hanyu-app-v91';
+// Service Worker v95: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
+const APP_CACHE = 'hanyu-app-v95';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {

@@ -8233,9 +8233,93 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       const saved = JSON.parse(localStorage.getItem(REVIEW_SET_KEY) || '[]');
       if (Array.isArray(saved)) reviewSets = saved.filter(x => x && x.id && x.name && Array.isArray(x.words));
     } catch (e) {}
+    reviewSets.forEach(x => {
+      if (!x.level) x.level = (String((x.words[0] || {}).src || '').match(/^HSK[123]/) || [currentLevel])[0];
+    });
+
+    function levelSets() {
+      return reviewSets.filter(x => x.level === currentLevel);
+    }
 
     function findReviewSet(key) {
-      return reviewSets.find(x => '★:' + x.id === key) || null;
+      return levelSets().find(x => '★:' + x.id === key) || null;
+    }
+
+    const reviewWordKey = w => `${String(w.zh || '').trim()}|${String(w.py || '').toLowerCase().replace(/\s+/g, '')}`;
+
+    // Phần "HSKx · Ôn tập N" do app đặt, người dùng không xóa được (chỉ ghi chú thêm phía sau)
+    function nextReviewName(level = currentLevel) {
+      const used = reviewSets.filter(x => x.level === level).map(x => x.name.split(':')[0]);
+      let n = 1;
+      while (used.includes(`${level} · Ôn tập ${n}`)) n++;
+      return `${level} · Ôn tập ${n}`;
+    }
+    // Đổi tên các bài tạo trước đây sang dạng có tên học phần
+    reviewSets.forEach(x => {
+      if (new RegExp(`^${x.level} · Ôn tập \\d+`).test(x.name)) return;
+      const base = nextReviewName(x.level);
+      x.name = /^Ôn tập \d+$/.test(x.name) ? base : `${base}: ${x.name}`;
+    });
+
+    // Đã đủ 3 bài của học phần và bài nào cũng đầy
+    function reviewLevelFull() {
+      const sets = levelSets();
+      return sets.length >= MAX_REVIEW_SETS && sets.every(x => x.words.length >= MAX_REVIEW_WORDS);
+    }
+
+    function alertReviewFull() {
+      alert(`Số lượng từ ôn tập của học phần ${currentLevel} đã đủ ${MAX_REVIEW_SETS} bài và ${MAX_REVIEW_SETS * MAX_REVIEW_WORDS} từ. Hãy kiểm tra lại các từ bạn đã ôn trước đó để tạo bài ôn tập mới.`);
+    }
+
+    function showReviewToast(message) {
+      const old = document.getElementById('reviewToast');
+      if (old) old.remove();
+      const el = makeEl('div', 'position:fixed;left:16px;right:16px;bottom:24px;z-index:9999;padding:10px 14px;border-radius:10px;background:#0f172a;color:#fff;text-align:center;font-size:14px', message);
+      el.id = 'reviewToast';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 2200);
+    }
+
+    // Nút "Ôn tập" trên từng từ
+    function addWordToReview(item, lesson, button) {
+      const word = { zh: String(item.zh || ''), py: String(item.py || ''), vi: String(item.vi || ''), src: `${currentLevel} · ${lesson}` };
+      const key = reviewWordKey(word);
+      const holder = levelSets().find(x => x.words.some(w => reviewWordKey(w) === key));
+      if (holder) { showReviewToast(`Từ này đã có trong "${holder.name}"`); return; }
+      if (reviewLevelFull()) { alertReviewFull(); return; }
+
+      const put = set => {
+        const done = { ...set, words: [...set.words, word] };
+        const exists = reviewSets.some(x => x.id === set.id);
+        if (!saveReviewSets(exists ? reviewSets.map(x => x.id === set.id ? done : x) : [...reviewSets, done])) return;
+        button.textContent = '✓ Đã thêm';
+        renderDictLessonBar();
+        showReviewToast(`Đã thêm "${word.zh}" vào ${done.name} (${done.words.length}/${MAX_REVIEW_WORDS})`);
+      };
+      const newSet = () => ({ id: String(Date.now()), level: currentLevel, name: nextReviewName(), words: [] });
+      const sets = levelSets();
+      if (!sets.length) { put(newSet()); return; }
+
+      openSheet((box, close) => {
+        const body = makeEl('div', 'display:flex;flex-direction:column;gap:8px;padding:14px');
+        body.appendChild(makeEl('div', 'font-weight:700;font-size:16px', `Thêm "${word.zh}" vào đâu?`));
+        const add = (label, css, disabled, onClick) => {
+          const b = makeEl('button', css, label);
+          b.type = 'button';
+          b.disabled = disabled;
+          if (disabled) b.style.opacity = '0.5';
+          b.addEventListener('click', () => { close(); onClick(); });
+          body.appendChild(b);
+        };
+        sets.forEach(set => {
+          const full = set.words.length >= MAX_REVIEW_WORDS;
+          add(`⭐ ${set.name} (${set.words.length}/${MAX_REVIEW_WORDS})${full ? ' · đã đầy' : ''}`, RS_BTN, full, () => put(set));
+        });
+        if (sets.length < MAX_REVIEW_SETS) add(`➕ Tạo bài mới: ${nextReviewName()}`, RS_MAIN, false, () => put(newSet()));
+        add('Hủy', RS_BTN, false, () => {});
+        box.appendChild(body);
+      });
     }
 
     function getDictWords(key) {
@@ -8284,26 +8368,29 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
     }
 
     function askReviewName() {
-      if (reviewSets.length >= MAX_REVIEW_SETS) {
-        alert(`Chỉ tạo được tối đa ${MAX_REVIEW_SETS} bài ôn tập. Hãy xóa một bài cũ trước.`);
+      if (reviewLevelFull()) { alertReviewFull(); return; }
+      if (levelSets().length >= MAX_REVIEW_SETS) {
+        alert(`Học phần ${currentLevel} chỉ tạo được tối đa ${MAX_REVIEW_SETS} bài ôn tập. Hãy thêm từ vào bài còn chỗ hoặc xóa một bài cũ.`);
         return;
       }
       openSheet((box, close) => {
         const body = makeEl('div', 'padding:14px');
-        body.appendChild(makeEl('div', 'font-weight:700;font-size:16px;margin-bottom:10px', 'Đặt tên bài ôn tập'));
+        const base = nextReviewName();
+        body.appendChild(makeEl('div', 'font-weight:700;font-size:16px;margin-bottom:6px', base));
+        body.appendChild(makeEl('div', 'font-size:13px;color:#64748b;margin-bottom:8px', 'Ghi chú thêm sau tên (không bắt buộc)'));
         const input = makeEl('input', RS_FIELD);
-        input.maxLength = 30;
-        input.value = `Ôn tập ${reviewSets.length + 1}`;
+        input.maxLength = 20;
+        input.placeholder = 'Ví dụ: từ khó nhớ';
         const row = makeEl('div', 'display:flex;gap:8px;margin-top:12px');
         const cancel = makeEl('button', RS_BTN + 'flex:1', 'Hủy');
         const ok = makeEl('button', RS_MAIN + 'flex:2', 'Chọn từ →');
         cancel.type = ok.type = 'button';
         cancel.addEventListener('click', close);
         ok.addEventListener('click', () => {
-          const name = input.value.trim();
-          if (!name) { input.focus(); return; }
+          const extra = input.value.trim();
+          const name = extra ? `${base}: ${extra}` : base;
           close();
-          pickReviewWords({ id: String(Date.now()), name, words: [] });
+          pickReviewWords({ id: String(Date.now()), level: currentLevel, name, words: [] });
         });
         row.append(cancel, ok);
         body.append(input, row);
@@ -8313,7 +8400,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
 
     // Chọn từ theo từng bài; dấu chọn được giữ khi chuyển bài hoặc cấp độ
     function pickReviewWords(set) {
-      const keyOf = w => `${w.zh}|${w.py || ''}|${w.vi || ''}`;
+      const keyOf = reviewWordKey;
       const picked = new Map(set.words.map(w => [keyOf(w), w]));
       openSheet((box, close) => {
         const head = makeEl('div', 'padding:12px 14px;border-bottom:1px solid #e2e8f0');
@@ -8323,7 +8410,8 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         const levelSel = makeEl('select', RS_FIELD);
         const lessonSel = makeEl('select', RS_FIELD);
         Object.keys(ALL_DATA).forEach(level => levelSel.add(new Option(level, level)));
-        levelSel.value = currentLevel;
+        levelSel.value = set.level;
+        levelSel.style.display = 'none';
         selects.append(levelSel, lessonSel);
         head.append(count, selects);
 
@@ -8347,7 +8435,16 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           list.textContent = '';
           const lesson = lessonSel.value;
           const words = (ALL_DATA[levelSel.value][lesson] || {}).words || [];
-          checks = words.filter(w => w && w.zh).map(w => {
+          // Ẩn từ đã nằm trong bài ôn khác của học phần này
+          const taken = new Set(reviewSets.filter(x => x.level === set.level && x.id !== set.id)
+            .flatMap(x => x.words.map(keyOf)));
+          const valid = words.filter(w => w && w.zh);
+          const free = valid.filter(w => !taken.has(keyOf(w)));
+          if (free.length < valid.length) {
+            list.appendChild(makeEl('div', 'padding:8px 14px;font-size:12px;color:#64748b',
+              free.length ? `Đã ẩn ${valid.length - free.length} từ có trong bài ôn khác.` : 'Tất cả từ của bài này đã có trong bài ôn khác.'));
+          }
+          checks = free.map(w => {
             const row = makeEl('label', 'display:flex;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid #f1f5f9');
             const check = makeEl('input', 'width:20px;height:20px;flex:none');
             check.type = 'checkbox';
@@ -8377,7 +8474,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         lessonSel.addEventListener('change', showLesson);
         cancel.addEventListener('click', close);
         ok.addEventListener('click', () => {
-          const done = { id: set.id, name: set.name, words: [...picked.values()] };
+          const done = { id: set.id, level: set.level, name: set.name, words: [...picked.values()] };
           const exists = reviewSets.some(x => x.id === set.id);
           if (!saveReviewSets(exists ? reviewSets.map(x => x.id === set.id ? done : x) : [...reviewSets, done])) return;
           close();
@@ -8425,15 +8522,23 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       });
       dictLessonBar.appendChild(allBtn);
 
+      // Bài ôn nằm ở hàng riêng bên dưới, tên dài thì tự xuống dòng
+      let reviewBar = document.getElementById('reviewSetBar');
+      if (!reviewBar) {
+        reviewBar = makeEl('div', 'display:flex;flex-wrap:wrap;flex:none;gap:6px;padding:0 12px 6px');
+        reviewBar.id = 'reviewSetBar';
+        dictLessonBar.after(reviewBar);
+      }
+      reviewBar.textContent = '';
       const addChip = (label, active, onClick) => {
         const b = makeEl('button', '', label);
         b.type = 'button';
         b.className = 'lesson-btn' + (active ? ' active' : '');
         b.addEventListener('click', onClick);
-        dictLessonBar.appendChild(b);
+        reviewBar.appendChild(b);
       };
       addChip('➕ Tạo bài ôn', false, askReviewName);
-      reviewSets.forEach(set => addChip('⭐ ' + set.name, currentDictLesson === '★:' + set.id, () => selectDictLesson('★:' + set.id)));
+      levelSets().forEach(set => addChip('⭐ ' + set.name, currentDictLesson === '★:' + set.id, () => selectDictLesson('★:' + set.id)));
 
       lessonNames.forEach(name => {
         const btn = document.createElement('button');
@@ -9874,6 +9979,14 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
             startCardAutoStroke(card);
           }
         }
+        if (!reviewSet && type === 'words') {
+          const added = levelSets().some(x => x.words.some(w => reviewWordKey(w) === reviewWordKey(item)));
+          const addBtn = makeEl('button', '', added ? '✓ Đã thêm' : '➕ Ôn tập');
+          addBtn.type = 'button';
+          addBtn.className = 'dict-edit-inline-btn';
+          addBtn.addEventListener('click', () => addWordToReview(item, lesson, addBtn));
+          card.querySelector('.dict-card-actions').appendChild(addBtn);
+        }
         // Trong bài ôn tập: không sửa/xóa từ gốc, chỉ cho bỏ từ khỏi bài ôn
         if (reviewSet) {
           card.querySelectorAll('.dict-edit-inline-btn').forEach(b => { b.style.display = 'none'; });
@@ -10446,7 +10559,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           refreshingForUpdate = true;
           try { window.location.reload(); } catch (e) {}
         });
-        navigator.serviceWorker.register('./sw.js?v=91', { updateViaCache: 'none' }).then((reg) => {
+        navigator.serviceWorker.register('./sw.js?v=95', { updateViaCache: 'none' }).then((reg) => {
           if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
         }).catch(() => {});
       });
