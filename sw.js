@@ -1,5 +1,5 @@
-// Service Worker v98: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
-const APP_CACHE = 'hanyu-app-v98';
+// Service Worker v99: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
+const APP_CACHE = 'hanyu-app-v99';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -130,12 +130,39 @@ async function notiStep(action) {
   data.count = 1;
   await notiDb('readwrite', st => st.put(data, 'data'));
   await notiShow(data);
+  (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+    .forEach(c => c.postMessage({ type: 'noti-word', ...notiState(data) }));
 }
 
-async function notiStart(words, shuffle) {
-  const data = { words, shuffle, at: Date.now(), count: 1, pos: 0, deck: shuffle ? notiShuffle(words.length) : [...words.keys()] };
+function notiState(data) {
+  return { index: data.deck[data.pos], pos: data.pos, deck: data.deck, shuffle: data.shuffle };
+}
+
+// Bộ bài mới bắt đầu từ từ số "start"
+function notiDeck(n, shuffle, start) {
+  if (!shuffle) return { pos: start, deck: [...Array(n).keys()] };
+  return { pos: 0, deck: [start, ...notiShuffle(n).filter(i => i !== start)] };
+}
+
+async function notiStart(words, shuffle, start, lesson) {
+  const data = { words, shuffle, lesson, at: Date.now(), count: 1, ...notiDeck(words.length, shuffle, start || 0) };
   await notiDb('readwrite', st => st.put(data, 'data'));
   await notiShow(data);
+  return notiState(data);
+}
+
+// Đổi thứ tự (nếu khác) nhưng giữ nguyên từ đang học, trả về danh sách cho thẻ phát nhạc
+async function notiOrder(shuffle) {
+  if (!(await self.registration.getNotifications({ tag: NOTI_TAG })).length) return { gone: true };
+  const data = await notiDb('readonly', st => st.get('data'));
+  if (!data) return { gone: true };
+  if (data.shuffle !== shuffle) {
+    Object.assign(data, notiDeck(data.words.length, shuffle, data.deck[data.pos]), { shuffle });
+    await notiDb('readwrite', st => st.put(data, 'data'));
+    await notiShow(data);
+  }
+  const words = data.words.map(({ zh, py, vi }) => ({ zh, py, vi }));
+  return { ...notiState(data), words, lesson: data.lesson };
 }
 
 // Trang gọi định kỳ: đổi từ nếu đã đủ thời gian kể từ lần đổi trước (kể cả đổi bằng tay)
@@ -154,7 +181,7 @@ async function notiTick(every, repeat, action) {
     }
     data = await notiDb('readonly', st => st.get('data'));
   }
-  return { word: data.words[data.deck[data.pos]] };
+  return { word: data.words[data.deck[data.pos]], ...notiState(data) };
 }
 
 self.addEventListener('message', event => {
@@ -166,10 +193,14 @@ self.addEventListener('message', event => {
     event.waitUntil(notiQueue);
     return;
   }
-  if (msg.type !== 'noti-start') return;
+  if (msg.type !== 'noti-start' && msg.type !== 'noti-order') return;
   const port = event.ports[0];
-  event.waitUntil(notiStart(msg.words, msg.shuffle)
-    .then(() => port.postMessage({ ok: true }), e => port.postMessage({ ok: false, error: String(e && e.message || e) })));
+  const job = msg.type === 'noti-order'
+    ? () => notiOrder(msg.shuffle)
+    : () => notiStart(msg.words, msg.shuffle, msg.start, msg.lesson).then(state => ({ ok: true, ...state }));
+  const done = notiQueue.then(job);
+  notiQueue = done.catch(() => {});
+  event.waitUntil(done.then(r => port.postMessage(r), e => port.postMessage({ ok: false, gone: true, error: String(e && e.message || e) })));
 });
 
 // Bấm liên tiếp thì xử lý lần lượt
