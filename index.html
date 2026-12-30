@@ -10375,7 +10375,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           refreshingForUpdate = true;
           try { window.location.reload(); } catch (e) {}
         });
-        navigator.serviceWorker.register('./sw.js?v=101', { updateViaCache: 'none' }).then((reg) => {
+        navigator.serviceWorker.register('./sw.js?v=102', { updateViaCache: 'none' }).then((reg) => {
           if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
         }).catch(() => {});
       });
@@ -10469,7 +10469,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         }
         showLockWord();
       }
-      if (notiBtn.dataset.on) askNoti({ type: 'noti-order', shuffle: lockOrderMode === 'shuffle' }).then(applyNotiState).catch(() => {});
+      if (notiBtn.dataset.on) askNoti({ type: 'noti-order', shuffle: lockOrderMode === 'shuffle', force: !!lockAudio }).then(applyNotiState).catch(() => {});
     }
     if (lockModeOrderBtn) lockModeOrderBtn.addEventListener('click', () => setLockOrderMode('order'));
     if (lockModeShuffleBtn) lockModeShuffleBtn.addEventListener('click', () => setLockOrderMode('shuffle'));
@@ -10737,7 +10737,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         navigator.mediaSession.playbackState = lockUserPaused ? 'paused' : 'playing';
       } catch (e) {}
       if (lockVocabStatus) {
-        lockVocabStatus.textContent = `✓ Đang bật offline v101 (${modeText}): ${w.zh}${w.py ? ' · ' + w.py : ''} · ${w.vi}`;
+        lockVocabStatus.textContent = `✓ Đang bật offline v102 (${modeText}): ${w.zh}${w.py ? ' · ' + w.py : ''} · ${w.vi}`;
         if (lockFontStyle === 'pretty' && !hasPrettyGlyphs(w.zh)) lockVocabStatus.textContent += ' (chưa tải được nét khải thư, tạm dùng chữ in)';
       }
       if (document.visibilityState === 'visible') {
@@ -10820,7 +10820,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         // Thông báo đang bật thì dùng chung danh sách và từ hiện tại của thông báo
         let linked = null;
         if (notiBtn.dataset.on) {
-          try { linked = await askNoti({ type: 'noti-order', shuffle: lockOrderMode === 'shuffle' }); } catch (e) {}
+          try { linked = await askNoti({ type: 'noti-order', shuffle: lockOrderMode === 'shuffle', force: true }); } catch (e) {}
           if (!linked || linked.gone) { linked = null; stopNotiAuto(); setNotiButton(false); }
         }
         if (!linked && currentDictLesson === 'ALL') {
@@ -11010,7 +11010,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           });
         }
       };
-      reg.active.postMessage({ type: 'noti-tick', every: notiInterval() * 1000, repeat: notiRepeat(), action }, [ch.port2]);
+      reg.active.postMessage({ type: 'noti-tick', every: notiInterval() * 1000, repeat: notiRepeat(), action, linked: !!lockAudio }, [ch.port2]);
     }
 
     function stopNotiAuto() {
@@ -11079,7 +11079,12 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       if (notiBtn.dataset.on) {
         const reg = await navigator.serviceWorker.ready;
         stopNotiAuto();
-        (await reg.getNotifications({ tag: 'hanyu-noti' })).forEach(n => n.close());
+        try { await askNoti({ type: 'noti-stop' }); } catch (e) {}
+        try {
+          (await reg.getNotifications()).forEach(n => {
+            if (n.tag === 'hanyu-noti' || (n.tag && n.tag.startsWith('hanyu-noti-')) || n.tag === 'hanyu-lock-vocab') n.close();
+          });
+        } catch (e) {}
         setNotiButton(false);
         status.textContent = 'Đã tắt';
         return;
@@ -11123,9 +11128,9 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
     });
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
-        .then(reg => reg.getNotifications({ tag: 'hanyu-noti' }))
+        .then(reg => reg.getNotifications())
         .then(list => {
-          if (!list.length) return;
+          if (!list.some(n => n.tag === 'hanyu-noti' || (n.tag && n.tag.startsWith('hanyu-noti-')))) return;
           setNotiButton(true);
           if (notiInterval()) lockVocabStatus.textContent = 'Muốn tiếp tục tự đổi từ, hãy tắt rồi bật lại thông báo.';
         })
