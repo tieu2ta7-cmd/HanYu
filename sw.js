@@ -1,5 +1,5 @@
-// Service Worker v96: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
-const APP_CACHE = 'hanyu-app-v96';
+// Service Worker v98: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
+const APP_CACHE = 'hanyu-app-v98';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -93,16 +93,17 @@ function notiShuffle(n) {
   return a;
 }
 
-async function notiShow(data) {
+async function notiShow(data, repeat = 0) {
+  const again = repeat > 0;
   const w = data.words[data.deck[data.pos]];
   const progress = `${data.pos + 1}/${data.words.length}`;
   await self.registration.showNotification([w.zh, w.py].filter(Boolean).join('  '), {
-    body: `${progress} · ${w.vi}`,
+    body: `${progress} · ${w.vi}${again ? ` · lần ${data.count}/${repeat}` : ''}`,
     tag: NOTI_TAG,
     icon: w.icon,
     image: w.image,
     silent: true,
-    renotify: false,
+    renotify: again,
     requireInteraction: true,
     actions: [{ action: 'prev', title: '⏮ Trước' }, { action: 'next', title: 'Từ tiếp ⏭' }]
   });
@@ -126,23 +127,31 @@ async function notiStep(action) {
     data.pos = 0;
   }
   data.at = Date.now();
+  data.count = 1;
   await notiDb('readwrite', st => st.put(data, 'data'));
   await notiShow(data);
 }
 
 async function notiStart(words, shuffle) {
-  const data = { words, shuffle, at: Date.now(), pos: 0, deck: shuffle ? notiShuffle(words.length) : [...words.keys()] };
+  const data = { words, shuffle, at: Date.now(), count: 1, pos: 0, deck: shuffle ? notiShuffle(words.length) : [...words.keys()] };
   await notiDb('readwrite', st => st.put(data, 'data'));
   await notiShow(data);
 }
 
 // Trang gọi định kỳ: đổi từ nếu đã đủ thời gian kể từ lần đổi trước (kể cả đổi bằng tay)
-async function notiTick(every, action) {
+async function notiTick(every, repeat, action) {
   if (!(await self.registration.getNotifications({ tag: NOTI_TAG })).length) return { gone: true };
   let data = await notiDb('readonly', st => st.get('data'));
   if (!data) return { gone: true };
-  if (action || (every > 0 && Date.now() - data.at >= every)) {
-    await notiStep(action || 'next');
+  if (action || (every > 0 && Date.now() - data.at >= every - 500)) {
+    if (!action && (data.count || 1) < repeat) {
+      data.count = (data.count || 1) + 1;
+      data.at = Date.now();
+      await notiDb('readwrite', st => st.put(data, 'data'));
+      await notiShow(data, repeat);
+    } else {
+      await notiStep(action || 'next');
+    }
     data = await notiDb('readonly', st => st.get('data'));
   }
   return { word: data.words[data.deck[data.pos]] };
@@ -152,7 +161,7 @@ self.addEventListener('message', event => {
   const msg = event.data || {};
   if (msg.type === 'noti-tick') {
     const port = event.ports[0];
-    notiQueue = notiQueue.then(() => notiTick(msg.every, msg.action))
+    notiQueue = notiQueue.then(() => notiTick(msg.every, msg.repeat, msg.action))
       .then(r => port.postMessage(r)).catch(() => {});
     event.waitUntil(notiQueue);
     return;

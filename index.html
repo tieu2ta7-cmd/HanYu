@@ -3454,12 +3454,17 @@
           </div>
           <button type="button" id="lockVocabStart" style="width:100%;padding:10px;border:0;border-radius:9px;background:var(--primary);color:white;font-weight:700;cursor:pointer">Bật hiển thị từ trên màn hình khóa</button>
           <button type="button" id="notiVocabStart" style="width:100%;margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:9px;background:#ffffff;color:#0f172a;font-weight:700;cursor:pointer">🔕 Bật bằng thông báo (không phát nhạc)</button>
-          <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;font-weight:600">
-            Tự đổi từ sau
-            <input type="number" id="notiMinutes" min="0" max="1440" step="1" inputmode="numeric" placeholder="0" style="width:80px;padding:8px;border:1px solid var(--border);border-radius:9px;font-size:16px;text-align:center">
-            phút
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:13px;font-weight:600">
+            Thông báo sau
+            <input type="number" id="notiMinutes" min="0" max="1440" step="1" inputmode="numeric" placeholder="0" aria-label="Số phút" style="width:64px;padding:8px;border:1px solid var(--border);border-radius:9px;font-size:16px;text-align:center"> phút
+            <input type="number" id="notiSeconds" min="0" max="59" step="1" inputmode="numeric" placeholder="0" aria-label="Số giây" style="width:64px;padding:8px;border:1px solid var(--border);border-radius:9px;font-size:16px;text-align:center"> giây
+          </div>
+          <label style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:13px;font-weight:600">
+            Đổi từ sau
+            <input type="number" id="notiRepeat" min="1" max="100" step="1" inputmode="numeric" placeholder="2" style="width:64px;padding:8px;border:1px solid var(--border);border-radius:9px;font-size:16px;text-align:center">
+            lần thông báo
           </label>
-          <div style="font-size:11.5px;color:var(--muted);margin-top:4px">Để trống hoặc 0 = chỉ đổi khi bấm nút. Khi tự đổi, app phát âm thanh im lặng nên có thêm thẻ phát nhạc và có thể dừng nhạc của app khác.</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:4px">Ngắn nhất 5 giây. Để trống cả phút và giây = chỉ đổi khi bấm nút. Khi tự đổi, app phát âm thanh im lặng nên có thêm thẻ phát nhạc và có thể dừng nhạc của app khác.</div>
           <div id="lockVocabStrokeBox" style="display:none;margin-top:10px;padding:14px 10px;border-radius:12px;background:#0f172a;text-align:center">
             <div id="lockVocabStrokeGrid" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;min-height:100px;align-items:center"></div>
             <div id="lockVocabStrokeMeta" style="margin-top:6px;font-size:13px;color:#e0f2fe;font-weight:600"></div>
@@ -10565,7 +10570,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           refreshingForUpdate = true;
           try { window.location.reload(); } catch (e) {}
         });
-        navigator.serviceWorker.register('./sw.js?v=96', { updateViaCache: 'none' }).then((reg) => {
+        navigator.serviceWorker.register('./sw.js?v=98', { updateViaCache: 'none' }).then((reg) => {
           if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
         }).catch(() => {});
       });
@@ -11087,12 +11092,36 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
 
     // Tự đổi từ: âm thanh im lặng giữ app chạy khi khóa máy, service worker quyết định đã đến giờ đổi chưa
     const notiMinutesInput = document.getElementById('notiMinutes');
+    const notiSecondsInput = document.getElementById('notiSeconds');
+    const notiRepeatInput = document.getElementById('notiRepeat');
+    const notiFields = [[notiMinutesInput, 'hanyu_noti_minutes'], [notiSecondsInput, 'hanyu_noti_seconds'], [notiRepeatInput, 'hanyu_noti_repeat']];
     let notiAudio = null, notiLastTick = 0;
-    try { notiMinutesInput.value = localStorage.getItem('hanyu_noti_minutes') || ''; } catch (e) {}
+    notiFields.forEach(([input, key]) => {
+      try { input.value = localStorage.getItem(key) || ''; } catch (e) {}
+    });
 
-    function notiMinutes() {
-      const n = Math.floor(Number(notiMinutesInput.value));
-      return n > 0 ? Math.min(n, 1440) : 0;
+    function notiNumber(input, max) {
+      const n = Math.floor(Number(input.value));
+      return n > 0 ? Math.min(n, max) : 0;
+    }
+
+    // Khoảng cách giữa 2 lần thông báo (giây), 0 = tắt
+    function notiInterval() {
+      const t = notiNumber(notiMinutesInput, 1440) * 60 + notiNumber(notiSecondsInput, 59);
+      return t ? Math.max(t, 5) : 0;
+    }
+
+    function notiRepeat() {
+      return notiNumber(notiRepeatInput, 100) || 2;
+    }
+
+    function notiIntervalText() {
+      const t = notiInterval(), m = Math.floor(t / 60), sec = t % 60;
+      return [m ? `${m} phút` : '', sec ? `${sec} giây` : ''].filter(Boolean).join(' ');
+    }
+
+    function notiAutoText() {
+      return `Thông báo sau mỗi ${notiIntervalText()}, đổi từ sau ${notiRepeat()} lần.`;
     }
 
     async function sendNotiTick(action) {
@@ -11111,12 +11140,12 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           navigator.mediaSession.metadata = new MediaMetadata({
             title: w.zh,
             artist: [w.py, w.vi].filter(Boolean).join(' · '),
-            album: `Tự đổi sau ${notiMinutes()} phút`,
+            album: `Thông báo mỗi ${notiIntervalText()}`,
             artwork: [{ src: w.icon, sizes: '512x512', type: 'image/png' }]
           });
         }
       };
-      reg.active.postMessage({ type: 'noti-tick', every: notiMinutes() * 60000, action }, [ch.port2]);
+      reg.active.postMessage({ type: 'noti-tick', every: notiInterval() * 1000, repeat: notiRepeat(), action }, [ch.port2]);
     }
 
     function stopNotiAuto() {
@@ -11135,13 +11164,13 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
 
     async function startNotiAuto() {
       stopNotiAuto();
-      if (!notiMinutes()) return;
+      if (!notiInterval()) return;
       const audio = new Audio(makeQuietWavUrl());
       audio.loop = true;
       notiAudio = audio;
       // Sự kiện của âm thanh vẫn chạy khi khóa máy, ổn định hơn setInterval
       audio.addEventListener('timeupdate', () => {
-        if (Date.now() - notiLastTick < 5000) return;
+        if (Date.now() - notiLastTick < 900) return;
         notiLastTick = Date.now();
         sendNotiTick();
       });
@@ -11168,17 +11197,17 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       if (document.visibilityState === 'visible' && notiAudio && notiAudio.paused) notiAudio.play().catch(() => {});
     });
 
-    notiMinutesInput.addEventListener('change', async () => {
-      const n = notiMinutes();
-      notiMinutesInput.value = n || '';
-      try { localStorage.setItem('hanyu_noti_minutes', n || ''); } catch (e) {}
+    notiFields.forEach(([input, key]) => input.addEventListener('change', async () => {
+      const max = { notiMinutes: 1440, notiSeconds: 59, notiRepeat: 100 }[input.id];
+      input.value = notiNumber(input, max) || '';
+      try { localStorage.setItem(key, input.value); } catch (e) {}
       if (!notiBtn.dataset.on) return;
       try {
-        if (!n) { stopNotiAuto(); lockVocabStatus.textContent = 'Đã tắt tự đổi từ.'; return; }
+        if (!notiInterval()) { stopNotiAuto(); lockVocabStatus.textContent = 'Đã tắt tự đổi từ.'; return; }
         if (!notiAudio) await startNotiAuto();
-        lockVocabStatus.textContent = `✓ Tự đổi từ sau ${n} phút.`;
+        lockVocabStatus.textContent = '✓ ' + notiAutoText();
       } catch (e) { lockVocabStatus.textContent = 'Không bật được: ' + e.message; }
-    });
+    }));
 
     async function toggleNotiVocab() {
       const status = lockVocabStatus;
@@ -11221,7 +11250,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       });
       setNotiButton(true);
       await startNotiAuto();
-      const auto = notiMinutes() ? ` Tự đổi từ sau ${notiMinutes()} phút.` : '';
+      const auto = notiInterval() ? ' ' + notiAutoText() : '';
       status.textContent = `✓ Đã bật thông báo (${words.length} từ).${auto} Khóa màn hình rồi mở rộng thông báo để bấm "Từ tiếp".`;
     }
 
@@ -11237,7 +11266,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         .then(list => {
           if (!list.length) return;
           setNotiButton(true);
-          if (notiMinutes()) lockVocabStatus.textContent = 'Muốn tiếp tục tự đổi từ, hãy tắt rồi bật lại thông báo.';
+          if (notiInterval()) lockVocabStatus.textContent = 'Muốn tiếp tục tự đổi từ, hãy tắt rồi bật lại thông báo.';
         })
         .catch(() => {});
     }
