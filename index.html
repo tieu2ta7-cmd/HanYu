@@ -238,6 +238,8 @@
       align-items: center;
       gap: 8px;
       flex-shrink: 0;
+      padding-top: calc(8px + var(--safe-top));
+      padding-bottom: 6px;
     }
     .header h1 {
       font-size: 16px;
@@ -248,8 +250,9 @@
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      flex-wrap: wrap;
-      gap: 6px;
+      flex-wrap: nowrap;
+      gap: 5px;
+      min-width: 0;
     }
     .tts-rate-wrap {
       display: inline-flex;
@@ -302,7 +305,7 @@
       color: #fff;
       border: 1px solid rgba(255,255,255,0.28);
       border-radius: 999px;
-      padding: 4px 10px;
+      padding: 5px 8px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
@@ -390,23 +393,6 @@
       border-radius: 999px;
       white-space: nowrap;
     }
-    .btn-reset {
-      background: rgba(255,255,255,0.2);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.35);
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      touch-action: manipulation;
-    }
-    .btn-reset:active {
-      background: rgba(255,255,255,0.35);
-      transform: scale(0.97);
-    }
-
 
     .level-bar {
       display: flex;
@@ -630,7 +616,6 @@
       cursor: not-allowed;
     }
 
-
     .sub-mode-bar {
       display: none;
       align-items: center;
@@ -817,35 +802,6 @@
       font-weight: 600;
       font-size: 14.5px;
     }
-
-    /* Input Bar: safe-area aware, 16px font prevents iOS auto-zoom */
-    .input-bar {
-      display: flex;
-      gap: 6px;
-      padding: 12px 12px calc(36px + var(--safe-bottom));
-      border-top: 1px solid var(--border);
-      background: #fff;
-      flex-shrink: 0;
-      align-items: center;
-      transition: padding-bottom 0.15s ease;
-    }
-    .input-bar.kb-open {
-      padding-bottom: 18px;
-    }
-    .input-bar input {
-      flex: 1;
-      min-width: 0;
-      padding: 12px 13px;
-      font-size: 16px;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 12px;
-      outline: none;
-      background: #f8fafc;
-    }
-    .input-bar input:focus {
-      border-color: var(--primary);
-      background: #fff;
-    }
     .btn {
       padding: 0 13px;
       height: 46px;
@@ -859,8 +815,6 @@
       flex-shrink: 0;
     }
     .btn:active { transform: scale(0.96); }
-    .btn-send { background: var(--primary); color: #fff; }
-    .btn-next { background: #e2e8f0; color: var(--text); padding: 0 11px; font-size: 13px; }
 
     /* Review area */
     .review-list {
@@ -982,34 +936,6 @@
       background: #0ea5e9;
       transform: scale(0.97);
     }
-    .quick-actions {
-      display: flex;
-      gap: 8px;
-      padding: 8px 12px 0;
-      background: #f8fafc;
-      flex-shrink: 0;
-    }
-    .quick-actions .btn {
-      flex: 1;
-      height: 42px;
-      font-size: 14px;
-    }
-    .msg-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-top: 4px;
-    }
-    .msg-row .vi-word {
-      margin-top: 0;
-      flex: 1;
-      min-width: 0;
-    }
-    .msg-row .fb-text {
-      flex: 1;
-      min-width: 0;
-    }
     .btn-inline {
       flex-shrink: 0;
       padding: 5px 10px;
@@ -1026,10 +952,6 @@
     .btn-inline-send {
       background: var(--primary);
       color: #fff;
-    }
-    .btn-inline-next {
-      background: rgba(15, 23, 42, 0.12);
-      color: inherit;
     }
     .btn-inline:disabled {
       opacity: 0.45;
@@ -1422,8 +1344,8 @@
     .dict-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 4px;
+      width: 100%;
     }
     .btn-fc-open {
       background: #0f766e;
@@ -1865,32 +1787,6 @@
       background: #991b1b;
       border-color: #991b1b;
     }
-    .fc-pron-kbd-row {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-    .fc-pron-kbd-input {
-      flex: 1;
-      min-width: 0;
-      border: 1.5px solid #2563eb;
-      background: #eff6ff;
-      color: #1e3a8a;
-      border-radius: 9px;
-      padding: 8px 10px;
-      font-size: 14px;
-      font-weight: 600;
-      outline: none;
-    }
-    .fc-pron-kbd-input::placeholder {
-      color: #64748b;
-      font-weight: 500;
-      font-size: 12.5px;
-    }
-    .fc-pron-kbd-input:focus {
-      background: #fff;
-      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
-    }
     .fc-pron-fallback {
       display: flex;
       flex-direction: column;
@@ -1913,25 +1809,6 @@
       border: 1px solid #cbd5e1;
       background: #f8fafc;
       color: #0f172a;
-    }
-    .fc-pron-meter-wrap {
-      flex: 1;
-      min-width: 70px;
-      height: 8px;
-      background: #e2e8f0;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .fc-pron-meter-fill {
-      height: 100%;
-      width: 0%;
-      background: #16a34a;
-      transition: width 0.08s linear;
-    }
-    .fc-pron-audio {
-      width: 100%;
-      height: 36px;
-      display: none;
     }
     .fc-pron-note {
       font-size: 11px;
@@ -2756,10 +2633,11 @@
     }
     .dict-card-actions {
       flex-shrink: 0;
-      display: flex;
-      flex-direction: column;
+      display: grid;
       align-items: stretch;
       gap: 6px;
+      grid-template-columns: 1fr 1fr;
+      align-content: start;
     }
     .dict-link-btn {
       display: inline-flex;
@@ -3309,7 +3187,21 @@
       font-size: 12px;
       color: #475569;
     }
-</style>
+
+    /* Khối màn hình khóa và hàng nút Từ điển */
+    .lock-row { display: flex; gap: 6px; margin-top: 6px; }
+    .lock-start, .lock-opt { flex: 1; padding: 9px 8px; border: 1px solid var(--border); border-radius: 9px; background: #fff; color: var(--text); font-weight: 700; font-size: 13px; cursor: pointer; }
+    .lock-opt { padding: 7px 6px; font-weight: 600; font-size: 12.5px; }
+    .lock-start.primary { border-color: var(--primary); background: var(--primary); color: #fff; }
+    .lock-time { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; font-weight: 600; }
+    .lock-time input { width: 56px; padding: 5px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; text-align: center; }
+    .lock-more { margin-top: 8px; font-size: 12px; color: var(--muted); }
+    .lock-more summary { cursor: pointer; font-weight: 600; }
+    .lock-more p { margin-top: 6px; }
+    .tts-rate-wrap:first-child { min-width: 0; }
+    #ttsVoiceSelect { min-width: 0; width: 100%; }
+    .dict-actions button { flex: 1 1 auto; min-width: 0; padding-left: 3px; padding-right: 3px; font-size: 11.5px; }
+  </style>
 </head>
 <body>
   <div class="app">
@@ -3317,7 +3209,6 @@
       <h1 id="appTitle">汉语</h1>
       <div class="header-right">
         <label class="tts-rate-wrap" title="Chọn giọng đọc">
-          <span>🎙️</span>
           <select id="ttsVoiceSelect" class="tts-voice-select" aria-label="Chọn giọng đọc">
             <option value="google_zh_cn">Google (CN)</option>
             <option value="google_zh_tw">Google (TW)</option>
@@ -3328,7 +3219,6 @@
           </select>
         </label>
         <label class="tts-rate-wrap" title="Tốc độ phát âm">
-          <span>🔊</span>
           <select id="ttsRateSelect" class="tts-rate-select" aria-label="Tốc độ phát âm">
             <option value="0.5">0.5x</option>
             <option value="0.6">0.6x</option>
@@ -3340,21 +3230,21 @@
             <option value="1.5">1.5x</option>
           </select>
         </label>
-        <div class="stats" id="stats">Đúng: 0 | Sai: 0</div>
-        <button type="button" class="btn-settings-hdr" id="openGuideBtn" aria-label="Hướng dẫn sử dụng">📖 Hướng dẫn</button>
-        <button type="button" class="btn-settings-hdr" id="openSettingsBtn" aria-label="Cài đặt">⚙️ Cài đặt</button>
+        <div class="stats" id="stats" title="Đúng | Sai">✅ 0 · ❌ 0</div>
+        <button type="button" class="btn-settings-hdr" id="openGuideBtn" aria-label="Hướng dẫn sử dụng">📖</button>
+        <button type="button" class="btn-settings-hdr" id="openSettingsBtn" aria-label="Cài đặt">⚙️</button>
       </div>
     </div>
 
     <div class="level-bar" role="tablist" aria-label="Chọn cấp độ HSK">
       <button type="button" class="level-btn active" id="levelHSK1" data-level="HSK1">
-        HSK1 (Bài 1–15) <span class="level-badge zero" id="badgeHSK1">0</span>
+        HSK1 <span class="level-badge zero" id="badgeHSK1">0</span>
       </button>
       <button type="button" class="level-btn" id="levelHSK2" data-level="HSK2">
-        HSK2 (Bài 16–30) <span class="level-badge zero" id="badgeHSK2">0</span>
+        HSK2 <span class="level-badge zero" id="badgeHSK2">0</span>
       </button>
       <button type="button" class="level-btn" id="levelHSK3" data-level="HSK3">
-        HSK3 (Bài 31–40) <span class="level-badge zero" id="badgeHSK3">0</span>
+        HSK3 <span class="level-badge zero" id="badgeHSK3">0</span>
       </button>
     </div>
 
@@ -3439,32 +3329,26 @@
         <details id="lockVocabDetails">
           <summary>🔒 Từ vựng trên màn hình khóa</summary>
           <div id="lockVocabPanel">
-          <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Chọn một bài và chế độ phát rồi bấm bật. Trên màn hình khóa, thẻ phát nhạc hiện ảnh chữ Hán cỡ rất to màu xanh lam sáng; bấm ⏭ để <b>đổi từ</b>, ⏮ xem lại từ trước, không cần mở khóa.</div>
-          <div style="display:flex;gap:8px;margin-bottom:8px">
-            <button type="button" id="lockModeOrder" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:#38bdf8;color:#0f172a;font-weight:700;font-size:13px;cursor:pointer">📋 Theo danh sách</button>
-            <button type="button" id="lockModeShuffle" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:#ffffff;color:#0f172a;font-weight:600;font-size:13px;cursor:pointer">🔀 Ngẫu nhiên</button>
+          <div class="lock-row">
+            <button type="button" id="lockVocabStart" class="lock-start primary">▶ Phát nhạc</button>
+            <button type="button" id="notiVocabStart" class="lock-start">🔔 Thông báo</button>
           </div>
-          <div style="display:flex;gap:8px;margin-bottom:8px">
-            <button type="button" id="lockFitSafe" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:#ffffff;color:#0f172a;font-weight:600;font-size:13px;cursor:pointer">📱 Vừa mọi máy</button>
-            <button type="button" id="lockFitBig" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:#ffffff;color:#0f172a;font-weight:600;font-size:13px;cursor:pointer">🔍 Chữ to</button>
+          <div class="lock-time">
+            Mỗi
+            <input type="number" id="notiMinutes" min="0" max="1440" step="1" inputmode="numeric" placeholder="0" aria-label="Số phút"> phút
+            <input type="number" id="notiSeconds" min="0" max="59" step="1" inputmode="numeric" placeholder="0" aria-label="Số giây"> giây
           </div>
-          <div style="display:flex;gap:8px;margin-bottom:8px">
-            <button type="button" id="lockFontPrint" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:#ffffff;color:#0f172a;font-weight:600;font-size:13px;cursor:pointer">Chữ in thường</button>
-            <button type="button" id="lockFontPretty" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:#ffffff;color:#0f172a;font-weight:600;font-size:13px;cursor:pointer">✍️ Nét khải thư</button>
-          </div>
-          <button type="button" id="lockVocabStart" style="width:100%;padding:10px;border:0;border-radius:9px;background:var(--primary);color:white;font-weight:700;cursor:pointer">Bật hiển thị từ trên màn hình khóa</button>
-          <button type="button" id="notiVocabStart" style="width:100%;margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:9px;background:#ffffff;color:#0f172a;font-weight:700;cursor:pointer">🔕 Bật bằng thông báo (không phát nhạc)</button>
-          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:13px;font-weight:600">
-            Thông báo sau
-            <input type="number" id="notiMinutes" min="0" max="1440" step="1" inputmode="numeric" placeholder="0" aria-label="Số phút" style="width:64px;padding:8px;border:1px solid var(--border);border-radius:9px;font-size:16px;text-align:center"> phút
-            <input type="number" id="notiSeconds" min="0" max="59" step="1" inputmode="numeric" placeholder="0" aria-label="Số giây" style="width:64px;padding:8px;border:1px solid var(--border);border-radius:9px;font-size:16px;text-align:center"> giây
-          </div>
-          <label style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:13px;font-weight:600">
+          <label class="lock-time">
             Đổi từ sau
-            <input type="number" id="notiRepeat" min="1" max="100" step="1" inputmode="numeric" placeholder="2" style="width:64px;padding:8px;border:1px solid var(--border);border-radius:9px;font-size:16px;text-align:center">
-            lần thông báo
+            <input type="number" id="notiRepeat" min="1" max="100" step="1" inputmode="numeric" placeholder="2"> lần thông báo
           </label>
-          <div style="font-size:11.5px;color:var(--muted);margin-top:4px">Ngắn nhất 5 giây. Để trống cả phút và giây = chỉ đổi khi bấm nút. Khi tự đổi, app phát âm thanh im lặng nên có thêm thẻ phát nhạc và có thể dừng nhạc của app khác.</div>
+          <details class="lock-more">
+            <summary>Tùy chỉnh thứ tự, cỡ chữ, ghi chú</summary>
+            <div class="lock-row"><button type="button" id="lockModeOrder" class="lock-opt">📋 Theo danh sách</button><button type="button" id="lockModeShuffle" class="lock-opt">🔀 Ngẫu nhiên</button></div>
+            <div class="lock-row"><button type="button" id="lockFitSafe" class="lock-opt">📱 Vừa mọi máy</button><button type="button" id="lockFitBig" class="lock-opt">🔍 Chữ to</button></div>
+            <div class="lock-row"><button type="button" id="lockFontPrint" class="lock-opt">Chữ in thường</button><button type="button" id="lockFontPretty" class="lock-opt">✍️ Nét khải thư</button></div>
+            <p>Chọn một bài rồi bấm bật. Thông báo tự đổi từ (chỉ khi thông báo đang bật): ngắn nhất 5 giây, để trống phút và giây thì chỉ đổi khi bấm nút. Khi tự đổi, app phát âm thanh im lặng nên có thể dừng nhạc của app khác.</p>
+          </details>
           <div id="lockVocabStrokeBox" style="display:none;margin-top:10px;padding:14px 10px;border-radius:12px;background:#0f172a;text-align:center">
             <div id="lockVocabStrokeGrid" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;min-height:100px;align-items:center"></div>
             <div id="lockVocabStrokeMeta" style="margin-top:6px;font-size:13px;color:#e0f2fe;font-weight:600"></div>
@@ -3489,8 +3373,8 @@
             <button type="button" class="btn-fc-open" id="openDictFlashcardBtn" disabled>🗂️ Flashcard</button>
             <button type="button" class="btn-add-open" id="openAddBtn" disabled>Bổ sung</button>
             <button type="button" class="btn-edit-open" id="openEditBtn" disabled>Chỉnh sửa</button>
-            <button type="button" class="btn-excel-open" id="openExcelImportBtn">📥 Nhập Excel</button>
-            <button type="button" class="btn-excel-open" id="exportExcelBtn">📤 Xuất Excel</button>
+            <button type="button" class="btn-excel-open" id="openExcelImportBtn">📥 Nhập</button>
+            <button type="button" class="btn-excel-open" id="exportExcelBtn">📤 Xuất</button>
           </div>
         </div>
       </div>
@@ -3965,8 +3849,6 @@
       </div>
     </div>
 
-
-
     <!-- MODAL HỎI XÁC NHẬN DỮ LIỆU EXCEL XẾP THEO HÀNG HAY CỘT -->
     <div class="modal-overlay" id="excelLayoutAskModal" role="dialog" aria-modal="true" aria-label="Chọn kiểu sắp xếp file Excel">
       <div class="modal-card xl-ask-card">
@@ -4071,17 +3953,6 @@
     let CUSTOM_DATA_KEY = LEVEL_META[currentLevel].customKey;
     let EDITS_DATA_KEY = LEVEL_META[currentLevel].editsKey;
 
-    // Load custom user-added items from localStorage and merge into DATA
-    function loadCustomData() {
-      try {
-        const saved = localStorage.getItem(CUSTOM_DATA_KEY);
-        if (!saved) return {};
-        return JSON.parse(saved);
-      } catch (e) {
-        return {};
-      }
-    }
-
     function saveCustomData() {
       try {
         localStorage.setItem(CUSTOM_DATA_KEY, JSON.stringify(customData));
@@ -4130,16 +4001,6 @@
     });
 
     let customData = allCustomData[currentLevel];
-
-    function loadEditsData() {
-      try {
-        const saved = localStorage.getItem(EDITS_DATA_KEY);
-        if (!saved) return {};
-        return JSON.parse(saved);
-      } catch (e) {
-        return {};
-      }
-    }
 
     function saveEditsData() {
       try {
@@ -4412,14 +4273,6 @@
     // reviewBank: { "Bài 1": [ { vi, zh, py, mode } ], ... }
     let reviewBank = allReviewBanks[currentLevel];
 
-    function loadReviewBank() {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) return JSON.parse(saved);
-      } catch (e) {}
-      return {};
-    }
-
     function saveReviewBank() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(reviewBank));
@@ -4620,7 +4473,7 @@
       }
     }
     function updateStats() {
-      statsEl.textContent = `Đúng: ${correctCount} | Sai: ${wrongCount}`;
+      statsEl.textContent = `✅ ${correctCount} · ❌ ${wrongCount}`;
     }
 
     function addMsg(html, cls) {
@@ -4909,7 +4762,6 @@
       renderDictList();
       addViInput.focus();
     }
-
 
     function openEditModal() {
       const targetLesson = getActiveDictLesson();
@@ -5475,7 +5327,6 @@
         fbText = `Chưa đúng! Đáp án: ${currentItem.zh} (${currentItem.py}) — ${currentItem.vi} (đã lưu vào Ôn tập)`;
       }
 
-      const answeredItem = currentItem;
       currentItem = null;
       currentMcqCorrect = null;
 
@@ -6378,10 +6229,6 @@ function evaluateCharWithVectorData(targetCh, strokesList, hwData, writeStyle) {
             if (ang > 68 && ang <= 112) return { name: 'sổ', family: 'vert', hookType: null, hint: 'nét thẳng đứng' };
             if (ang > 112 && ang <= 160) return { name: 'phẩy', family: 'diag_l', hookType: null, hint: 'xiên xuống sang trái' };
             return { name: 'hất', family: 'horiz', hookType: null, hint: 'nét hơi chếch lên phải' };
-          }
-
-          function classifyStrokeName(pts) {
-            return classifyStrokeRule(pts).name;
           }
 
           // Center-normalize a stroke's core body onto its own bounding scale to compare pure SHAPE
@@ -9210,48 +9057,6 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       if (fcPronToggleBtn) fcPronToggleBtn.classList.remove('listening');
     }
 
-    function applyPronScoreUI(targetText, alts, confidence) {
-      if (!alts || !alts.length || !alts[0]) return;
-      fcPronHeard.textContent = `Máy nghe được: "${alts[0]}"`;
-      const graded = computeFiveLevelPron(targetText, alts, confidence);
-      fcPronTarget.innerHTML = '';
-      graded.tokens.forEach(tok => {
-        const sp = document.createElement('span');
-        sp.className = tok.isPunct ? 'fc-pron-ch punct' : ('fc-pron-ch lv-' + tok.tier);
-        sp.textContent = tok.ch;
-        if (tok.hint) sp.title = tok.hint;
-        fcPronTarget.appendChild(sp);
-      });
-      fcPronScoreRow.style.display = 'flex';
-      fcPronScoreNum.textContent = `${graded.score}%`;
-      fcPronBarFill.style.width = `${graded.score}%`;
-      if (graded.score >= 85) {
-        fcPronBarFill.style.background = '#16a34a';
-        fcPronBadge.className = 'fc-pron-badge good';
-        fcPronBadge.style.background = '';
-        fcPronBadge.style.color = '';
-        fcPronBadge.textContent = 'Xuất sắc!';
-      } else if (graded.score >= 70) {
-        fcPronBarFill.style.background = '#2563eb';
-        fcPronBadge.className = 'fc-pron-badge';
-        fcPronBadge.style.background = '#dbeafe';
-        fcPronBadge.style.color = '#1d4ed8';
-        fcPronBadge.textContent = 'Khá chuẩn';
-      } else if (graded.score >= 50) {
-        fcPronBarFill.style.background = '#ca8a04';
-        fcPronBadge.className = 'fc-pron-badge mid';
-        fcPronBadge.style.background = '';
-        fcPronBadge.style.color = '';
-        fcPronBadge.textContent = 'Gần đúng';
-      } else {
-        fcPronBarFill.style.background = '#dc2626';
-        fcPronBadge.className = 'fc-pron-badge low';
-        fcPronBadge.style.background = '';
-        fcPronBadge.style.color = '';
-        fcPronBadge.textContent = 'Cần luyện thêm';
-      }
-    }
-
     function stopFcPronListening() {
       if (fcRecognition && isFcPronListening) {
         try { fcRecognition.stop(); } catch (e) {}
@@ -10570,7 +10375,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           refreshingForUpdate = true;
           try { window.location.reload(); } catch (e) {}
         });
-        navigator.serviceWorker.register('./sw.js?v=99', { updateViaCache: 'none' }).then((reg) => {
+        navigator.serviceWorker.register('./sw.js?v=102', { updateViaCache: 'none' }).then((reg) => {
           if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
         }).catch(() => {});
       });
@@ -10592,9 +10397,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
     let lockWords = [], lockHistory = [], lockPos = 0, lockSeqIdx = -1, lockAudio = null;
     let currentLockLesson = '';
     let lockUserPaused = false;
-    let lockStrokeWriters = [];
     let lockStrokeRunId = 0;
-    let lockLastReplayTs = 0;
     let lockOrderMode = 'order';
     const lockArtworkCache = new Map();
 
@@ -10666,7 +10469,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         }
         showLockWord();
       }
-      if (notiBtn.dataset.on) askNoti({ type: 'noti-order', shuffle: lockOrderMode === 'shuffle' }).then(applyNotiState).catch(() => {});
+      if (notiBtn.dataset.on) askNoti({ type: 'noti-order', shuffle: lockOrderMode === 'shuffle', force: !!lockAudio }).then(applyNotiState).catch(() => {});
     }
     if (lockModeOrderBtn) lockModeOrderBtn.addEventListener('click', () => setLockOrderMode('order'));
     if (lockModeShuffleBtn) lockModeShuffleBtn.addEventListener('click', () => setLockOrderMode('shuffle'));
@@ -10934,7 +10737,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         navigator.mediaSession.playbackState = lockUserPaused ? 'paused' : 'playing';
       } catch (e) {}
       if (lockVocabStatus) {
-        lockVocabStatus.textContent = `✓ Đang bật offline v70 (${modeText}): ${w.zh}${w.py ? ' · ' + w.py : ''} · ${w.vi}`;
+        lockVocabStatus.textContent = `✓ Đang bật offline v102 (${modeText}): ${w.zh}${w.py ? ' · ' + w.py : ''} · ${w.vi}`;
         if (lockFontStyle === 'pretty' && !hasPrettyGlyphs(w.zh)) lockVocabStatus.textContent += ' (chưa tải được nét khải thư, tạm dùng chữ in)';
       }
       if (document.visibilityState === 'visible') {
@@ -10989,12 +10792,16 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       });
       navigator.mediaSession.metadata = null;
       navigator.mediaSession.playbackState = 'none';
-      if (lockVocabStartBtn) lockVocabStartBtn.textContent = 'Bật hiển thị từ trên màn hình khóa';
+      if (lockVocabStartBtn) lockVocabStartBtn.textContent = '▶ Phát nhạc';
       if (lockVocabControls) lockVocabControls.style.display = 'none';
       if (lockVocabStrokeBox) { lockVocabStrokeBox.style.display = 'none'; lockStrokeRunId++; }
       if (lockVocabStatus) lockVocabStatus.textContent = 'Đã tắt';
       // Thông báo vẫn bật thì chuyển sang âm thanh riêng để tiếp tục tự đổi từ
-      if (notiBtn.dataset.on) startNotiAuto().catch(e => { lockVocabStatus.textContent = 'Thông báo: ' + e.message; });
+      if (notiBtn.dataset.on) {
+        startNotiAuto().then(() => {
+          if (lockVocabStatus && notiInterval()) lockVocabStatus.textContent = '✓ ' + notiAutoText();
+        }).catch(e => { lockVocabStatus.textContent = 'Thông báo: ' + e.message; });
+      }
     }
 
     if (lockVocabPrevBtn) lockVocabPrevBtn.addEventListener('click', () => { if (lockAudio) { prevLockWord(); wakeLockAudio(); } });
@@ -11013,7 +10820,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         // Thông báo đang bật thì dùng chung danh sách và từ hiện tại của thông báo
         let linked = null;
         if (notiBtn.dataset.on) {
-          try { linked = await askNoti({ type: 'noti-order', shuffle: lockOrderMode === 'shuffle' }); } catch (e) {}
+          try { linked = await askNoti({ type: 'noti-order', shuffle: lockOrderMode === 'shuffle', force: true }); } catch (e) {}
           if (!linked || linked.gone) { linked = null; stopNotiAuto(); setNotiButton(false); }
         }
         if (!linked && currentDictLesson === 'ALL') {
@@ -11072,7 +10879,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           if (linked) applyNotiState(linked);
           else nextLockWord();
           preloadLockGlyphs();
-          lockVocabStartBtn.textContent = 'Tắt hiển thị trên màn hình khóa';
+          lockVocabStartBtn.textContent = '⏹ Tắt phát nhạc';
           if (lockVocabControls) lockVocabControls.style.display = 'flex';
         } catch (e) {
           stopLockVocab();
@@ -11085,7 +10892,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
 
     function setNotiButton(on) {
       notiBtn.dataset.on = on ? '1' : '';
-      notiBtn.textContent = on ? 'Tắt thông báo từ vựng' : '🔕 Bật bằng thông báo (không phát nhạc)';
+      notiBtn.textContent = on ? '⏹ Tắt thông báo' : '🔔 Thông báo';
     }
 
     // Khung ảnh lớn của thông báo Android tỉ lệ 2:1, ghép thêm nền hai bên để không bị cắt chữ
@@ -11143,6 +10950,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
 
     async function askNoti(msg) {
       const reg = await navigator.serviceWorker.ready;
+      if (!reg.active) throw new Error('hãy đóng app rồi mở lại');
       return new Promise((resolve, reject) => {
         const ch = new MessageChannel();
         const timer = setTimeout(() => reject(new Error('hãy đóng app rồi mở lại')), 10000);
@@ -11174,9 +10982,14 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
 
     async function sendNotiTick(action) {
       const reg = await navigator.serviceWorker.ready;
+      if (!reg.active) return;
       const ch = new MessageChannel();
       ch.port1.onmessage = e => {
-        if (!notiBtn.dataset.on) return;
+        if (!notiBtn.dataset.on || !e.data) return;
+        if (e.data.error) {
+          if (lockVocabStatus) lockVocabStatus.textContent = 'Lỗi thông báo: ' + e.data.error;
+          return;
+        }
         if (e.data.gone) {
           stopNotiAuto();
           setNotiButton(false);
@@ -11197,7 +11010,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           });
         }
       };
-      reg.active.postMessage({ type: 'noti-tick', every: notiInterval() * 1000, repeat: notiRepeat(), action }, [ch.port2]);
+      reg.active.postMessage({ type: 'noti-tick', every: notiInterval() * 1000, repeat: notiRepeat(), action, linked: !!lockAudio }, [ch.port2]);
     }
 
     function stopNotiAuto() {
@@ -11266,7 +11079,12 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       if (notiBtn.dataset.on) {
         const reg = await navigator.serviceWorker.ready;
         stopNotiAuto();
-        (await reg.getNotifications({ tag: 'hanyu-noti' })).forEach(n => n.close());
+        try { await askNoti({ type: 'noti-stop' }); } catch (e) {}
+        try {
+          (await reg.getNotifications()).forEach(n => {
+            if (n.tag === 'hanyu-noti' || (n.tag && n.tag.startsWith('hanyu-noti-')) || n.tag === 'hanyu-lock-vocab') n.close();
+          });
+        } catch (e) {}
         setNotiButton(false);
         status.textContent = 'Đã tắt';
         return;
@@ -11310,9 +11128,9 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
     });
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
-        .then(reg => reg.getNotifications({ tag: 'hanyu-noti' }))
+        .then(reg => reg.getNotifications())
         .then(list => {
-          if (!list.length) return;
+          if (!list.some(n => n.tag === 'hanyu-noti' || (n.tag && n.tag.startsWith('hanyu-noti-')))) return;
           setNotiButton(true);
           if (notiInterval()) lockVocabStatus.textContent = 'Muốn tiếp tục tự đổi từ, hãy tắt rồi bật lại thông báo.';
         })
@@ -11764,9 +11582,6 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
     const downloadExcelTplBtn = document.getElementById('downloadExcelTplBtn');
     let pendingExcelRows = [];
 
-    function normHdr(h) {
-      return stripDiacritics(String(h || '').trim().toLowerCase()).replace(/[^a-z0-9一-鿿]+/g, ' ').trim();
-    }
 
     function parseCsvText(txt) {
       const clean = String(txt || '').replace(/^\uFEFF/, '');
@@ -11964,26 +11779,6 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
     const exportExcelBtn = document.getElementById('exportExcelBtn');
     if (exportExcelBtn) exportExcelBtn.addEventListener('click', exportLessonExcel);
 
-    function detectRowColumns(headerCells) {
-      const idx = { zh: -1, py: -1, vi: -1, type: -1, lesson: -1 };
-      let hasHeader = false;
-      headerCells.forEach((cell, i) => {
-        const h = normHdr(cell);
-        if (!h) return;
-        if (['zh', 'tieng trung', 'trung', 'chu han', 'hanzi', 'han', 'tu', 'tu vung', 'cau', '中文', '汉字'].includes(h)) {
-          if (idx.zh === -1) { idx.zh = i; hasHeader = true; }
-        } else if (['py', 'pinyin', 'phien am', '拼音'].includes(h)) {
-          if (idx.py === -1) { idx.py = i; hasHeader = true; }
-        } else if (['vi', 'tieng viet', 'viet', 'nghia', 'nghia viet', 'dich', 'nghia tieng viet', '越南语'].includes(h)) {
-          if (idx.vi === -1) { idx.vi = i; hasHeader = true; }
-        } else if (['type', 'loai', 'phan loai'].includes(h)) {
-          if (idx.type === -1) { idx.type = i; hasHeader = true; }
-        } else if (['lesson', 'bai', 'bai hoc'].includes(h)) {
-          if (idx.lesson === -1) { idx.lesson = i; hasHeader = true; }
-        }
-      });
-      return { hasHeader, idx };
-    }
 
     function resolveLessonFromCell(val, fallbackLesson) {
       const s = String(val || '').trim();
@@ -12101,19 +11896,6 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       return /[a-zA-ZÀ-ỹ]/.test(raw);
     }
 
-    function parseInlineZhViCell(cell) {
-      const raw = String(cell || '').trim();
-      if (!hasHanziText(raw)) return null;
-      // Pattern: 快递 (kuàidì): Chuyển phát nhanh  OR  快递: Chuyển phát nhanh
-      const m = raw.match(/^([\u4e00-\u9fff\s，。！？、；：（）…]+?)(?:\s*\(([^)]+)\))?\s*[:：\-–—]\s*(.+)$/);
-      if (m && isVietnameseCell(m[3])) {
-        const zh = m[1].trim();
-        const py = (m[2] || '').trim() || ((typeof autoGeneratePinyin === 'function' ? autoGeneratePinyin(zh) : '') || zh);
-        return { zh, py, vi: m[3].trim(), rawType: '', rawLesson: '' };
-      }
-      return null;
-    }
-
     function makePy(zh, maybePy) {
       const cleanPy = String(maybePy || '').trim().replace(/^\(|\)$/g, '').trim();
       if (cleanPy) return cleanPy;
@@ -12122,34 +11904,6 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
 
     let lastExcelMatrix = null;
     let lastDetectedLayout = '';
-
-    function parseMatrixByHeader(matrix) {
-      const scanLimit = Math.min(matrix.length, 6);
-      for (let hRow = 0; hRow < scanLimit; hRow++) {
-        const rowCells = matrix[hRow] || [];
-        const { hasHeader, idx } = detectRowColumns(rowCells);
-        if (!hasHeader || idx.zh === -1 || idx.vi === -1) continue;
-        const out = [];
-        for (let i = hRow + 1; i < matrix.length; i++) {
-          const r = matrix[i] || [];
-          const zh = String(r[idx.zh] || '').trim();
-          const vi = String(r[idx.vi] || '').trim();
-          if (!zh || !vi || !hasHanziText(zh)) continue;
-          const py = makePy(zh, idx.py !== -1 ? r[idx.py] : '');
-          const rawType = idx.type !== -1 ? String(r[idx.type] || '').trim() : '';
-          const rawLesson = idx.lesson !== -1 ? String(r[idx.lesson] || '').trim() : '';
-          out.push({ zh, py, vi, rawType, rawLesson });
-        }
-        if (out.length) {
-          return {
-            rows: out,
-            score: out.length * 1.35 + 2,
-            label: `Tự nhận dạng: Bảng có tiêu đề (hàng ${hRow + 1}) • ${out.length} mục`
-          };
-        }
-      }
-      return { rows: [], score: 0, label: '' };
-    }
 
     function colIdxToLetter(idx) {
       let n = idx + 1;
@@ -12610,7 +12364,6 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         renderDictList();
       });
     }
-
 
     // === CỬA SỔ HIỆU CHUẨN DỮ LIỆU EXCEL TRƯỚC KHI THÊM VÀO APP ===
     const excelCalibrateModal = document.getElementById('excelCalibrateModal');
