@@ -1,5 +1,5 @@
 // Service Worker v102: Luôn đổi tag thông báo để Android vẽ lại, đồng bộ chặt với phát nhạc
-const APP_CACHE = 'hanyu-app-v102';
+const APP_CACHE = 'hanyu-app-v103';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -107,8 +107,11 @@ async function notiShow(data, repeat = 0) {
   const again = repeat > 0;
   const w = data.words[data.deck[data.pos]];
   const progress = `${data.pos + 1}/${data.words.length}`;
-  // Luân phiên 2 tag để Android luôn vẽ lại thẻ trên màn hình khóa (tránh kẹt ở từ cũ khi silent: true)
-  const nextTag = data.tag === 'hanyu-noti-a' ? 'hanyu-noti-b' : 'hanyu-noti-a';
+  // Mỗi lần cập nhật dùng một tag mới. Một số bản Android/Chrome giữ cache
+  // nội dung khi tái sử dụng luân phiên 2 tag, khiến thông báo đứng ở từ cũ.
+  // Sau khi hiện thẻ mới, closeNotiByPrefix() sẽ đóng các thẻ cũ.
+  data.tagSeq = (Number(data.tagSeq) || 0) + 1;
+  const nextTag = `${NOTI_TAG_PREFIX}-${Date.now()}-${data.tagSeq}`;
   data.tag = nextTag;
   const title = [w.zh, w.py].filter(Boolean).join('  ');
   const body = `${progress} · ${w.vi}${again ? ` · lần ${data.count}/${repeat}` : ''}`;
