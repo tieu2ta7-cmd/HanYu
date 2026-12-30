@@ -1,5 +1,5 @@
-// Service Worker v95: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
-const APP_CACHE = 'hanyu-app-v95';
+// Service Worker v96: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
+const APP_CACHE = 'hanyu-app-v96';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -125,18 +125,38 @@ async function notiStep(action) {
     }
     data.pos = 0;
   }
+  data.at = Date.now();
   await notiDb('readwrite', st => st.put(data, 'data'));
   await notiShow(data);
 }
 
 async function notiStart(words, shuffle) {
-  const data = { words, shuffle, pos: 0, deck: shuffle ? notiShuffle(words.length) : [...words.keys()] };
+  const data = { words, shuffle, at: Date.now(), pos: 0, deck: shuffle ? notiShuffle(words.length) : [...words.keys()] };
   await notiDb('readwrite', st => st.put(data, 'data'));
   await notiShow(data);
 }
 
+// Trang gọi định kỳ: đổi từ nếu đã đủ thời gian kể từ lần đổi trước (kể cả đổi bằng tay)
+async function notiTick(every, action) {
+  if (!(await self.registration.getNotifications({ tag: NOTI_TAG })).length) return { gone: true };
+  let data = await notiDb('readonly', st => st.get('data'));
+  if (!data) return { gone: true };
+  if (action || (every > 0 && Date.now() - data.at >= every)) {
+    await notiStep(action || 'next');
+    data = await notiDb('readonly', st => st.get('data'));
+  }
+  return { word: data.words[data.deck[data.pos]] };
+}
+
 self.addEventListener('message', event => {
   const msg = event.data || {};
+  if (msg.type === 'noti-tick') {
+    const port = event.ports[0];
+    notiQueue = notiQueue.then(() => notiTick(msg.every, msg.action))
+      .then(r => port.postMessage(r)).catch(() => {});
+    event.waitUntil(notiQueue);
+    return;
+  }
   if (msg.type !== 'noti-start') return;
   const port = event.ports[0];
   event.waitUntil(notiStart(msg.words, msg.shuffle)

@@ -3454,6 +3454,12 @@
           </div>
           <button type="button" id="lockVocabStart" style="width:100%;padding:10px;border:0;border-radius:9px;background:var(--primary);color:white;font-weight:700;cursor:pointer">Bật hiển thị từ trên màn hình khóa</button>
           <button type="button" id="notiVocabStart" style="width:100%;margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:9px;background:#ffffff;color:#0f172a;font-weight:700;cursor:pointer">🔕 Bật bằng thông báo (không phát nhạc)</button>
+          <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;font-weight:600">
+            Tự đổi từ sau
+            <input type="number" id="notiMinutes" min="0" max="1440" step="1" inputmode="numeric" placeholder="0" style="width:80px;padding:8px;border:1px solid var(--border);border-radius:9px;font-size:16px;text-align:center">
+            phút
+          </label>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:4px">Để trống hoặc 0 = chỉ đổi khi bấm nút. Khi tự đổi, app phát âm thanh im lặng nên có thêm thẻ phát nhạc và có thể dừng nhạc của app khác.</div>
           <div id="lockVocabStrokeBox" style="display:none;margin-top:10px;padding:14px 10px;border-radius:12px;background:#0f172a;text-align:center">
             <div id="lockVocabStrokeGrid" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;min-height:100px;align-items:center"></div>
             <div id="lockVocabStrokeMeta" style="margin-top:6px;font-size:13px;color:#e0f2fe;font-weight:600"></div>
@@ -10559,7 +10565,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           refreshingForUpdate = true;
           try { window.location.reload(); } catch (e) {}
         });
-        navigator.serviceWorker.register('./sw.js?v=95', { updateViaCache: 'none' }).then((reg) => {
+        navigator.serviceWorker.register('./sw.js?v=96', { updateViaCache: 'none' }).then((reg) => {
           if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
         }).catch(() => {});
       });
@@ -11079,6 +11085,101 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       });
     }
 
+    // Tự đổi từ: âm thanh im lặng giữ app chạy khi khóa máy, service worker quyết định đã đến giờ đổi chưa
+    const notiMinutesInput = document.getElementById('notiMinutes');
+    let notiAudio = null, notiLastTick = 0;
+    try { notiMinutesInput.value = localStorage.getItem('hanyu_noti_minutes') || ''; } catch (e) {}
+
+    function notiMinutes() {
+      const n = Math.floor(Number(notiMinutesInput.value));
+      return n > 0 ? Math.min(n, 1440) : 0;
+    }
+
+    async function sendNotiTick(action) {
+      const reg = await navigator.serviceWorker.ready;
+      const ch = new MessageChannel();
+      ch.port1.onmessage = e => {
+        if (!notiAudio) return;
+        if (e.data.gone) {
+          stopNotiAuto();
+          setNotiButton(false);
+          lockVocabStatus.textContent = 'Thông báo đã bị đóng nên đã tắt tự đổi từ.';
+          return;
+        }
+        const w = e.data.word;
+        if (w && 'mediaSession' in navigator && 'MediaMetadata' in window) {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: w.zh,
+            artist: [w.py, w.vi].filter(Boolean).join(' · '),
+            album: `Tự đổi sau ${notiMinutes()} phút`,
+            artwork: [{ src: w.icon, sizes: '512x512', type: 'image/png' }]
+          });
+        }
+      };
+      reg.active.postMessage({ type: 'noti-tick', every: notiMinutes() * 60000, action }, [ch.port2]);
+    }
+
+    function stopNotiAuto() {
+      if (!notiAudio) return;
+      const audio = notiAudio;
+      notiAudio = null;
+      audio.pause();
+      URL.revokeObjectURL(audio.src);
+      if (!('mediaSession' in navigator)) return;
+      ['play', 'pause', 'stop', 'nexttrack', 'previoustrack'].forEach(a => {
+        try { navigator.mediaSession.setActionHandler(a, null); } catch (e) {}
+      });
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = 'none';
+    }
+
+    async function startNotiAuto() {
+      stopNotiAuto();
+      if (!notiMinutes()) return;
+      const audio = new Audio(makeQuietWavUrl());
+      audio.loop = true;
+      notiAudio = audio;
+      // Sự kiện của âm thanh vẫn chạy khi khóa máy, ổn định hơn setInterval
+      audio.addEventListener('timeupdate', () => {
+        if (Date.now() - notiLastTick < 5000) return;
+        notiLastTick = Date.now();
+        sendNotiTick();
+      });
+      try { await audio.play(); }
+      catch (e) { stopNotiAuto(); throw new Error('không phát được âm thanh nền, hãy tắt rồi bật lại'); }
+      if ('mediaSession' in navigator) {
+        const keep = () => { audio.play().catch(() => {}); };
+        const handlers = {
+          play: keep,
+          pause: keep,
+          stop: () => { toggleNotiVocab(); },
+          nexttrack: () => { keep(); sendNotiTick('next'); },
+          previoustrack: () => { keep(); sendNotiTick('prev'); }
+        };
+        Object.entries(handlers).forEach(([a, f]) => {
+          try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {}
+        });
+      }
+      notiLastTick = 0;
+    }
+
+    // Bị app khác hoặc cuộc gọi dừng âm thanh thì phát lại khi mở app
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && notiAudio && notiAudio.paused) notiAudio.play().catch(() => {});
+    });
+
+    notiMinutesInput.addEventListener('change', async () => {
+      const n = notiMinutes();
+      notiMinutesInput.value = n || '';
+      try { localStorage.setItem('hanyu_noti_minutes', n || ''); } catch (e) {}
+      if (!notiBtn.dataset.on) return;
+      try {
+        if (!n) { stopNotiAuto(); lockVocabStatus.textContent = 'Đã tắt tự đổi từ.'; return; }
+        if (!notiAudio) await startNotiAuto();
+        lockVocabStatus.textContent = `✓ Tự đổi từ sau ${n} phút.`;
+      } catch (e) { lockVocabStatus.textContent = 'Không bật được: ' + e.message; }
+    });
+
     async function toggleNotiVocab() {
       const status = lockVocabStatus;
       if (!('serviceWorker' in navigator) || !('Notification' in window)) {
@@ -11087,6 +11188,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       }
       if (notiBtn.dataset.on) {
         const reg = await navigator.serviceWorker.ready;
+        stopNotiAuto();
         (await reg.getNotifications({ tag: 'hanyu-noti' })).forEach(n => n.close());
         setNotiButton(false);
         status.textContent = 'Đã tắt';
@@ -11118,7 +11220,9 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         reg.active.postMessage({ type: 'noti-start', words, shuffle: lockOrderMode === 'shuffle' }, [ch.port2]);
       });
       setNotiButton(true);
-      status.textContent = `✓ Đã bật thông báo (${words.length} từ). Khóa màn hình rồi mở rộng thông báo để bấm "Từ tiếp".`;
+      await startNotiAuto();
+      const auto = notiMinutes() ? ` Tự đổi từ sau ${notiMinutes()} phút.` : '';
+      status.textContent = `✓ Đã bật thông báo (${words.length} từ).${auto} Khóa màn hình rồi mở rộng thông báo để bấm "Từ tiếp".`;
     }
 
     notiBtn.addEventListener('click', async () => {
@@ -11130,12 +11234,17 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
         .then(reg => reg.getNotifications({ tag: 'hanyu-noti' }))
-        .then(list => { if (list.length) setNotiButton(true); })
+        .then(list => {
+          if (!list.length) return;
+          setNotiButton(true);
+          if (notiMinutes()) lockVocabStatus.textContent = 'Muốn tiếp tục tự đổi từ, hãy tắt rồi bật lại thông báo.';
+        })
         .catch(() => {});
     }
     // Bật thẻ phát nhạc thì tắt thông báo để không hiện hai nơi
     lockVocabStartBtn.addEventListener('click', async () => {
       if (!notiBtn.dataset.on) return;
+      stopNotiAuto();
       const reg = await navigator.serviceWorker.ready;
       (await reg.getNotifications({ tag: 'hanyu-noti' })).forEach(n => n.close());
       setNotiButton(false);
