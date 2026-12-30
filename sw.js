@@ -1,5 +1,5 @@
-// Service Worker v99: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
-const APP_CACHE = 'hanyu-app-v99';
+// Service Worker v102: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
+const APP_CACHE = 'hanyu-app-v102';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -93,20 +93,45 @@ function notiShuffle(n) {
   return a;
 }
 
+// Các thông báo từ vựng đang hiện (mỗi lần đổi từ là một thông báo mới, tag riêng)
+async function notiList() {
+  return (await self.registration.getNotifications()).filter(n => n.tag.startsWith(NOTI_TAG));
+}
+
+async function notiBroadcast(msg) {
+  (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).forEach(c => c.postMessage(msg));
+}
+
+// Đăng thông báo MỚI rồi mới đóng cái cũ: có máy không vẽ lại khi ghi đè lên thông báo đang hiện
 async function notiShow(data, repeat = 0) {
-  const again = repeat > 0;
   const w = data.words[data.deck[data.pos]];
   const progress = `${data.pos + 1}/${data.words.length}`;
-  await self.registration.showNotification([w.zh, w.py].filter(Boolean).join('  '), {
-    body: `${progress} · ${w.vi}${again ? ` · lần ${data.count}/${repeat}` : ''}`,
-    tag: NOTI_TAG,
-    icon: w.icon,
-    image: w.image,
-    silent: true,
-    renotify: again,
-    requireInteraction: true,
-    actions: [{ action: 'prev', title: '⏮ Trước' }, { action: 'next', title: 'Từ tiếp ⏭' }]
-  });
+  let tag, list = [];
+  data.seen = false;
+  // Máy nuốt mất thông báo thì gửi lại thêm một lần
+  for (let round = 0; round < 2 && !data.seen; round++) {
+    tag = `${NOTI_TAG}-${Date.now()}`;
+    await self.registration.showNotification([w.zh, w.py].filter(Boolean).join('  '), {
+      body: `${progress} · ${w.vi}${repeat ? ` · lần ${data.count}/${repeat}` : ''}`,
+      tag,
+      icon: w.icon,
+      image: w.image,
+      silent: true,
+      requireInteraction: true,
+      actions: [{ action: 'prev', title: '⏮ Trước' }, { action: 'next', title: 'Từ tiếp ⏭' }]
+    });
+    // Chờ tối đa 1 giây cho máy nhận cái mới rồi mới đóng cái cũ, để không bị mất thông báo
+    for (let i = 0; i < 5 && !data.seen; i++) {
+      await new Promise(r => setTimeout(r, 200));
+      list = await notiList();
+      data.seen = list.some(n => n.tag === tag);
+    }
+  }
+  data.sentAt = Date.now();
+  // Máy vẫn chưa nhận thì chỉ giữ lại một cái cũ gần nhất, tránh chồng đống
+  const old = list.filter(n => n.tag !== tag).sort((a, b) => a.tag.localeCompare(b.tag));
+  if (!data.seen) old.pop();
+  old.forEach(n => n.close());
 }
 
 async function notiStep(action) {
@@ -128,14 +153,15 @@ async function notiStep(action) {
   }
   data.at = Date.now();
   data.count = 1;
-  await notiDb('readwrite', st => st.put(data, 'data'));
+  // Hiện được rồi mới lưu: gửi lỗi thì thẻ nhạc và thông báo vẫn cùng một từ
   await notiShow(data);
-  (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
-    .forEach(c => c.postMessage({ type: 'noti-word', ...notiState(data) }));
+  await notiDb('readwrite', st => st.put(data, 'data'));
+  await notiBroadcast({ type: 'noti-word', ...notiState(data) });
 }
 
 function notiState(data) {
-  return { index: data.deck[data.pos], pos: data.pos, deck: data.deck, shuffle: data.shuffle };
+  const { pos, deck, shuffle, sentAt, seen } = data;
+  return { index: deck[pos], pos, deck, shuffle, total: data.words.length, sentAt, seen };
 }
 
 // Bộ bài mới bắt đầu từ từ số "start"
@@ -146,20 +172,26 @@ function notiDeck(n, shuffle, start) {
 
 async function notiStart(words, shuffle, start, lesson) {
   const data = { words, shuffle, lesson, at: Date.now(), count: 1, ...notiDeck(words.length, shuffle, start || 0) };
-  await notiDb('readwrite', st => st.put(data, 'data'));
   await notiShow(data);
+  await notiDb('readwrite', st => st.put(data, 'data'));
   return notiState(data);
+}
+
+async function notiStop() {
+  await notiDb('readwrite', st => st.delete('data'));
+  (await notiList()).forEach(n => n.close());
+  return { ok: true };
 }
 
 // Đổi thứ tự (nếu khác) nhưng giữ nguyên từ đang học, trả về danh sách cho thẻ phát nhạc
 async function notiOrder(shuffle) {
-  if (!(await self.registration.getNotifications({ tag: NOTI_TAG })).length) return { gone: true };
+  if (!(await notiList()).length) return { gone: true };
   const data = await notiDb('readonly', st => st.get('data'));
   if (!data) return { gone: true };
   if (data.shuffle !== shuffle) {
     Object.assign(data, notiDeck(data.words.length, shuffle, data.deck[data.pos]), { shuffle });
-    await notiDb('readwrite', st => st.put(data, 'data'));
     await notiShow(data);
+    await notiDb('readwrite', st => st.put(data, 'data'));
   }
   const words = data.words.map(({ zh, py, vi }) => ({ zh, py, vi }));
   return { ...notiState(data), words, lesson: data.lesson };
@@ -167,15 +199,15 @@ async function notiOrder(shuffle) {
 
 // Trang gọi định kỳ: đổi từ nếu đã đủ thời gian kể từ lần đổi trước (kể cả đổi bằng tay)
 async function notiTick(every, repeat, action) {
-  if (!(await self.registration.getNotifications({ tag: NOTI_TAG })).length) return { gone: true };
+  if (!(await notiList()).length) return { gone: true };
   let data = await notiDb('readonly', st => st.get('data'));
   if (!data) return { gone: true };
   if (action || (every > 0 && Date.now() - data.at >= every - 500)) {
     if (!action && (data.count || 1) < repeat) {
       data.count = (data.count || 1) + 1;
       data.at = Date.now();
-      await notiDb('readwrite', st => st.put(data, 'data'));
       await notiShow(data, repeat);
+      await notiDb('readwrite', st => st.put(data, 'data'));
     } else {
       await notiStep(action || 'next');
     }
@@ -186,21 +218,18 @@ async function notiTick(every, repeat, action) {
 
 self.addEventListener('message', event => {
   const msg = event.data || {};
-  if (msg.type === 'noti-tick') {
-    const port = event.ports[0];
-    notiQueue = notiQueue.then(() => notiTick(msg.every, msg.repeat, msg.action))
-      .then(r => port.postMessage(r)).catch(() => {});
-    event.waitUntil(notiQueue);
-    return;
-  }
-  if (msg.type !== 'noti-start' && msg.type !== 'noti-order') return;
+  const jobs = {
+    'noti-tick': () => notiTick(msg.every, msg.repeat, msg.action),
+    'noti-start': () => notiStart(msg.words, msg.shuffle, msg.start, msg.lesson).then(state => ({ ok: true, ...state })),
+    'noti-order': () => notiOrder(msg.shuffle),
+    'noti-stop': notiStop
+  };
+  if (!jobs[msg.type]) return;
   const port = event.ports[0];
-  const job = msg.type === 'noti-order'
-    ? () => notiOrder(msg.shuffle)
-    : () => notiStart(msg.words, msg.shuffle, msg.start, msg.lesson).then(state => ({ ok: true, ...state }));
-  const done = notiQueue.then(job);
+  const done = notiQueue.then(jobs[msg.type]);
   notiQueue = done.catch(() => {});
-  event.waitUntil(done.then(r => port.postMessage(r), e => port.postMessage({ ok: false, gone: true, error: String(e && e.message || e) })));
+  event.waitUntil(done.then(r => port.postMessage(r), e => port.postMessage(
+    { ok: false, gone: msg.type !== 'noti-tick', error: String(e && e.message || e) })));
 });
 
 // Bấm liên tiếp thì xử lý lần lượt
@@ -208,11 +237,12 @@ let notiQueue = Promise.resolve();
 
 self.addEventListener('notificationclick', event => {
   if (event.action === 'next' || event.action === 'prev') {
-    notiQueue = notiQueue.then(() => notiStep(event.action)).catch(() => {});
+    notiQueue = notiQueue.then(() => notiStep(event.action))
+      .catch(e => notiBroadcast({ type: 'noti-error', error: String(e && e.message || e) }));
     event.waitUntil(notiQueue);
     return;
   }
-  if (event.notification.tag !== NOTI_TAG) event.notification.close();
+  if (!event.notification.tag.startsWith(NOTI_TAG)) event.notification.close();
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     if (list.length) return list[0].focus();
     return self.clients.openWindow('./');
