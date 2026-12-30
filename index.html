@@ -10375,7 +10375,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           refreshingForUpdate = true;
           try { window.location.reload(); } catch (e) {}
         });
-        navigator.serviceWorker.register('./sw.js?v=100', { updateViaCache: 'none' }).then((reg) => {
+        navigator.serviceWorker.register('./sw.js?v=101', { updateViaCache: 'none' }).then((reg) => {
           if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
         }).catch(() => {});
       });
@@ -10737,7 +10737,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         navigator.mediaSession.playbackState = lockUserPaused ? 'paused' : 'playing';
       } catch (e) {}
       if (lockVocabStatus) {
-        lockVocabStatus.textContent = `✓ Đang bật offline v70 (${modeText}): ${w.zh}${w.py ? ' · ' + w.py : ''} · ${w.vi}`;
+        lockVocabStatus.textContent = `✓ Đang bật offline v101 (${modeText}): ${w.zh}${w.py ? ' · ' + w.py : ''} · ${w.vi}`;
         if (lockFontStyle === 'pretty' && !hasPrettyGlyphs(w.zh)) lockVocabStatus.textContent += ' (chưa tải được nét khải thư, tạm dùng chữ in)';
       }
       if (document.visibilityState === 'visible') {
@@ -10797,7 +10797,11 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       if (lockVocabStrokeBox) { lockVocabStrokeBox.style.display = 'none'; lockStrokeRunId++; }
       if (lockVocabStatus) lockVocabStatus.textContent = 'Đã tắt';
       // Thông báo vẫn bật thì chuyển sang âm thanh riêng để tiếp tục tự đổi từ
-      if (notiBtn.dataset.on) startNotiAuto().catch(e => { lockVocabStatus.textContent = 'Thông báo: ' + e.message; });
+      if (notiBtn.dataset.on) {
+        startNotiAuto().then(() => {
+          if (lockVocabStatus && notiInterval()) lockVocabStatus.textContent = '✓ ' + notiAutoText();
+        }).catch(e => { lockVocabStatus.textContent = 'Thông báo: ' + e.message; });
+      }
     }
 
     if (lockVocabPrevBtn) lockVocabPrevBtn.addEventListener('click', () => { if (lockAudio) { prevLockWord(); wakeLockAudio(); } });
@@ -10946,6 +10950,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
 
     async function askNoti(msg) {
       const reg = await navigator.serviceWorker.ready;
+      if (!reg.active) throw new Error('hãy đóng app rồi mở lại');
       return new Promise((resolve, reject) => {
         const ch = new MessageChannel();
         const timer = setTimeout(() => reject(new Error('hãy đóng app rồi mở lại')), 10000);
@@ -10977,9 +10982,14 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
 
     async function sendNotiTick(action) {
       const reg = await navigator.serviceWorker.ready;
+      if (!reg.active) return;
       const ch = new MessageChannel();
       ch.port1.onmessage = e => {
-        if (!notiBtn.dataset.on) return;
+        if (!notiBtn.dataset.on || !e.data) return;
+        if (e.data.error) {
+          if (lockVocabStatus) lockVocabStatus.textContent = 'Lỗi thông báo: ' + e.data.error;
+          return;
+        }
         if (e.data.gone) {
           stopNotiAuto();
           setNotiButton(false);
