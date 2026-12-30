@@ -1,5 +1,5 @@
-// Service Worker v101: Lưu cache offline cho app (Network-First) + sửa lỗi treo thông báo thứ 2
-const APP_CACHE = 'hanyu-app-v101';
+// Service Worker v99: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
+const APP_CACHE = 'hanyu-app-v99';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -103,7 +103,7 @@ async function notiShow(data, repeat = 0) {
     icon: w.icon,
     image: w.image,
     silent: true,
-    renotify: false,
+    renotify: again,
     requireInteraction: true,
     actions: [{ action: 'prev', title: '⏮ Trước' }, { action: 'next', title: 'Từ tiếp ⏭' }]
   });
@@ -188,12 +188,9 @@ self.addEventListener('message', event => {
   const msg = event.data || {};
   if (msg.type === 'noti-tick') {
     const port = event.ports[0];
-    const done = notiQueue.then(() => notiTick(msg.every, msg.repeat, msg.action));
-    notiQueue = done.catch(() => {});
-    event.waitUntil(done.then(
-      r => port && port.postMessage(r),
-      e => port && port.postMessage({ error: String(e && e.message || e) })
-    ));
+    notiQueue = notiQueue.then(() => notiTick(msg.every, msg.repeat, msg.action))
+      .then(r => port.postMessage(r)).catch(() => {});
+    event.waitUntil(notiQueue);
     return;
   }
   if (msg.type !== 'noti-start' && msg.type !== 'noti-order') return;
