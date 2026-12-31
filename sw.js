@@ -1,12 +1,13 @@
-// Service Worker v105: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
-const APP_CACHE = 'hanyu-app-v105';
+// Service Worker v109: Lưu cache offline cho app (Network-First) + dọn thông báo cũ
+const APP_CACHE = 'hanyu-app-v109';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     try {
       const cache = await caches.open(APP_CACHE);
-      await cache.addAll(APP_SHELL);
+      // lưu từng file: thiếu một icon không làm hỏng cả bộ offline
+      await Promise.allSettled(APP_SHELL.map(f => cache.add(new Request(f, { cache: 'reload' }))));
     } catch (e) {}
     await self.skipWaiting();
   })());
