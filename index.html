@@ -10519,7 +10519,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           refreshingForUpdate = true;
           try { window.location.reload(); } catch (e) {}
         });
-        navigator.serviceWorker.register('./sw.js?v=104', { updateViaCache: 'none' }).then((reg) => {
+        navigator.serviceWorker.register('./sw.js?v=105', { updateViaCache: 'none' }).then((reg) => {
           if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
         }).catch(() => {});
       });
@@ -11234,8 +11234,11 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
         return;
       }
       // Thẻ phát nhạc đang bật thì dùng chung danh sách và bắt đầu từ từ đang hiện
-      const linked = !!lockAudio;
-      const selected = linked ? lockWords : getDictWords(currentDictLesson);
+      // Nhưng nếu đang chọn bài khác thì thông báo lấy bài đó, thẻ phát nhạc chuyển theo
+      const picked = getDictWords(currentDictLesson);
+      const switching = !!lockAudio && currentDictLesson !== currentLockLesson && picked.some(x => x && x.zh && x.vi);
+      const linked = !!lockAudio && !switching;
+      const selected = linked ? lockWords : picked;
       const words = selected.filter(x => x && x.zh && x.vi).map(x => ({ zh: String(x.zh), py: String(x.py || ''), vi: String(x.vi) }));
       if (!words.length) {
         status.textContent = 'Hãy chọn một bài có từ vựng trong Từ điển trước.';
@@ -11247,12 +11250,13 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       }
       status.textContent = 'Đang chuẩn bị chữ cho cả bài…';
       if (!linked) { lockWords = words; currentLockLesson = currentDictLesson; }
+      if (switching) { lockHistory = [words[0]]; lockPos = 0; lockSeqIdx = 0; showLockWord(); }
       await preloadLockGlyphs();
       for (const w of words) {
         w.icon = makeHanziArtwork(w.zh, w.py);
         w.image = await makeWideArtwork(w.icon);
       }
-      const start = lockAudio ? lockWords.indexOf(lockHistory[lockPos]) : 0;
+      const start = linked ? lockWords.indexOf(lockHistory[lockPos]) : 0;
       const reply = await askNoti({ type: 'noti-start', words, start: Math.max(start, 0), lesson: currentLockLesson, shuffle: lockOrderMode === 'shuffle' });
       if (!reply.ok) throw new Error(reply.error);
       setNotiButton(true);
