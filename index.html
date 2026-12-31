@@ -3202,6 +3202,9 @@
     .tts-rate-wrap:first-child { min-width: 0; }
     #ttsVoiceSelect { min-width: 0; width: 100%; }
     .dict-actions button { flex: 1 1 auto; min-width: 0; padding-left: 3px; padding-right: 3px; font-size: 11.5px; }
+      /* 6 nút: chia 2 hàng, mỗi hàng 3 nút để không bị cắt chữ */
+    .dict-actions { flex-wrap: wrap !important; }
+    .dict-actions button { flex: 1 1 30% !important; }
   </style>
 </head>
 <body>
@@ -3377,6 +3380,7 @@
             <button type="button" class="btn-edit-open" id="openEditBtn" disabled>Chỉnh sửa</button>
             <button type="button" class="btn-excel-open" id="openExcelImportBtn">📥 Nhập</button>
             <button type="button" class="btn-excel-open" id="exportExcelBtn">📤 Xuất</button>
+            <button type="button" class="btn-excel-open" id="dedupBtn" disabled>🧹 Lọc trùng</button>
           </div>
         </div>
       </div>
@@ -4074,6 +4078,23 @@
       });
     });
 
+    // Áp dụng lại kết quả lọc từ trùng mỗi lần mở app
+    try {
+      const rules = JSON.parse(localStorage.getItem('hanyu_dedup_rules') || '{}');
+      Object.keys(rules).forEach(lv => Object.keys(rules[lv]).forEach(lesson => {
+        const target = ALL_DATA[lv] && ALL_DATA[lv][lesson];
+        if (!target) return;
+        const left = JSON.parse(JSON.stringify(rules[lv][lesson]));
+        target.words = target.words.filter(w => {
+          const r = left[itemKey(w)];
+          if (!r) return true;
+          if (r.skip) { r.skip--; return true; }
+          if (r.n > 0) { r.n--; return false; }
+          return true;
+        });
+      }));
+    } catch (e) {}
+
     // Quiz DOM
     const tabQuiz = document.getElementById('tabQuiz');
     const tabReview = document.getElementById('tabReview');
@@ -4676,6 +4697,7 @@
       const targetLesson = getActiveDictLesson();
       openAddBtn.disabled = !targetLesson;
       openEditBtn.disabled = !targetLesson;
+      document.getElementById('dedupBtn').disabled = !targetLesson;
       if (openDictFlashcardBtn) {
         openDictFlashcardBtn.disabled = lessonNames.length === 0;
       }
@@ -9576,6 +9598,126 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
       } finally { btn.disabled = false; }
     }
 
+    // === LỌC TỪ TRÙNG CHỮ HÁN TRONG MỘT BÀI ===
+    const DEDUP_KEY = 'hanyu_dedup_rules';
+    function findDuplicateGroups(words) {
+      const map = new Map();
+      words.forEach(w => {
+        const zh = String(w.zh || '').replace(/\s+/g, '');
+        if (!zh) return;
+        if (!map.has(zh)) map.set(zh, []);
+        map.get(zh).push(w);
+      });
+      return [...map.values()].filter(g => g.length > 1);
+    }
+    const uniqueParts = (values, split, join) => {
+      const seen = new Map();
+      values.forEach(v => String(v || '').split(split).forEach(p => {
+        const t = p.trim();
+        if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t);
+      }));
+      return [...seen.values()].join(join);
+    };
+    const mergedVi = g => uniqueParts(g.map(w => w.vi), ',', ', ');
+
+    // actions: [{ group, keep, mode: 'delete' | 'merge' }]
+    function applyDedup(lesson, actions) {
+      let rules = {};
+      try { rules = JSON.parse(localStorage.getItem(DEDUP_KEY) || '{}'); } catch (e) {}
+      const byLesson = (rules[currentLevel] = rules[currentLevel] || {});
+      const rule = (byLesson[lesson] = byLesson[lesson] || {});
+      actions.forEach(({ group, keep, mode }) => {
+        const keepK = itemKey(keep);
+        const drop = group.filter(w => w !== keep);
+        drop.forEach(w => {
+          const k = itemKey(w);
+          const r = rule[k] || (rule[k] = { skip: 0, n: 0 });
+          r.skip = k === keepK ? 1 : 0;
+          r.n++;
+        });
+        const old = group.map(w => ({ zh: w.zh, vi: w.vi }));
+        if (mode === 'merge') {
+          keep.vi = mergedVi(group);
+          keep.py = uniqueParts(group.map(w => w.py), '/', ' / ');
+          if (!editsData[lesson]) editsData[lesson] = { words: {}, sentences: {} };
+          if (!editsData[lesson].words) editsData[lesson].words = {};
+          editsData[lesson].words[keepK] = { vi: keep.vi, zh: keep.zh, py: keep.py };
+        }
+        DATA[lesson].words = DATA[lesson].words.filter(w => !drop.includes(w));
+        if (reviewBank[lesson]) {
+          reviewBank[lesson] = reviewBank[lesson].filter(r => !(r.mode === 'words' &&
+            old.some(o => o.zh === r.zh && o.vi === r.vi) && !(r.zh === keep.zh && r.vi === keep.vi)));
+        }
+      });
+      try { localStorage.setItem(DEDUP_KEY, JSON.stringify(rules)); }
+      catch (e) { alert('Không lưu được, bộ nhớ trình duyệt đã đầy hoặc bị chặn.'); }
+      saveEditsData();
+      saveReviewBank();
+      if (typeof updateReviewBadge === 'function') updateReviewBadge();
+      resetDeck(lesson, 'words');
+      renderDictList();
+    }
+
+    function openDedupDialog() {
+      const lesson = getActiveDictLesson();
+      if (!lesson) return;
+      const groups = findDuplicateGroups(DATA[lesson].words || []);
+      if (!groups.length) { alert(`${lesson} không có từ trùng tiếng Trung.`); return; }
+      openSheet((box, close) => {
+        const head = makeEl('div', 'padding:12px 14px;border-bottom:1px solid #e2e8f0;font-weight:700');
+        const list = makeEl('div', 'overflow-y:auto;flex:1;min-height:0');
+        const rows = new Set();
+        const showCount = () => { head.textContent = `${lesson}: ${rows.size} từ bị trùng`; };
+        groups.forEach(group => {
+          const card = makeEl('div', 'padding:10px 14px;border-bottom:1px solid #e2e8f0');
+          card.appendChild(makeEl('div', 'font-size:24px;color:#1e3a8a', group[0].zh));
+          const select = makeEl('select', RS_FIELD + 'margin-top:4px');
+          select.add(new Option('Không thay đổi', 'none'));
+          select.add(new Option('Gộp nghĩa tiếng Việt', 'merge'));
+          const preview = makeEl('div', 'font-size:13px;color:#0f766e;margin-top:4px');
+          const showPreview = () => { preview.textContent = select.value === 'merge' ? 'Sau khi gộp: ' + mergedVi(group) : ''; };
+          select.addEventListener('change', showPreview);
+          const entry = { group, select };
+          group.forEach(w => {
+            const row = makeEl('div', 'display:flex;gap:8px;align-items:center;padding:4px 0;font-size:14px');
+            const text = makeEl('span', 'flex:1;min-width:0;overflow-wrap:anywhere', `${w.py || ''} · ${w.vi || ''}`);
+            const del = makeEl('button', 'flex:none;padding:6px 10px;border:1px solid #fecaca;border-radius:8px;background:#fef2f2;color:#b91c1c;font-weight:600', '🗑️ Xóa');
+            del.type = 'button';
+            del.addEventListener('click', () => {
+              if (!confirm(`Xác nhận xóa mục này?\n${w.zh}: ${w.vi}`)) return;
+              const other = group.find(x => x !== w);
+              applyDedup(lesson, [{ group: [other, w], keep: other, mode: 'delete' }]);
+              group.splice(group.indexOf(w), 1);
+              row.remove();
+              showPreview();
+              if (group.length < 2) { card.remove(); rows.delete(entry); showCount(); }
+              if (!rows.size) close();
+            });
+            row.append(text, del);
+            card.appendChild(row);
+          });
+          card.append(select, preview);
+          list.appendChild(card);
+          rows.add(entry);
+        });
+        showCount();
+        const foot = makeEl('div', 'display:flex;gap:8px;padding:12px 14px');
+        const cancel = makeEl('button', RS_BTN + 'flex:1', 'Đóng');
+        const ok = makeEl('button', RS_MAIN + 'flex:2', 'Gộp nghĩa đã chọn');
+        cancel.type = ok.type = 'button';
+        cancel.addEventListener('click', close);
+        ok.addEventListener('click', () => {
+          const actions = [...rows].filter(r => r.select.value === 'merge')
+            .map(r => ({ group: r.group, keep: r.group[0], mode: 'merge' }));
+          close();
+          if (actions.length) applyDedup(lesson, actions);
+        });
+        foot.append(cancel, ok);
+        box.append(head, list, foot);
+      });
+    }
+    document.getElementById('dedupBtn').addEventListener('click', openDedupDialog);
+
     function renderDictList() {
       dictListEl.innerHTML = '';
       const rawQuery = (dictSearchInput.value || '').trim();
@@ -10377,7 +10519,7 @@ const missingStroke = s.empty || s.farRatio > (hard ? 0.18 : 0.26) || (s.refZone
           refreshingForUpdate = true;
           try { window.location.reload(); } catch (e) {}
         });
-        navigator.serviceWorker.register('./sw.js?v=102', { updateViaCache: 'none' }).then((reg) => {
+        navigator.serviceWorker.register('./sw.js?v=104', { updateViaCache: 'none' }).then((reg) => {
           if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
         }).catch(() => {});
       });
